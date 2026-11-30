@@ -187,7 +187,7 @@ export function legendHtml(runs: readonly LegendRun[]): string {
         const slash = run.dim ? '<path d="M3 3l18 18"/>' : ''
         return '<button type="button" data-legend-action="candles" title="' + title +
           '" aria-label="' + title + '" aria-pressed="' + !run.dim +
-          '" style="display:inline-flex;vertical-align:middle;padding:2px;border:0;background:transparent;color:inherit;cursor:pointer">' +
+          '" style="pointer-events:auto;display:inline-flex;vertical-align:middle;padding:2px;border:0;background:transparent;color:inherit;cursor:pointer">' +
           '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
           '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' +
           slash + '</svg></button>'
