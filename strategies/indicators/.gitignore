@@ -14,6 +14,7 @@
 !gaussian_filter_trend.js
 !rms_true_range_trend.js
 !kaufman_efficiency_ratio_trix.js
+!humble_linreg_candles.js
 
 # Ignore backup and editor files
 *.bak

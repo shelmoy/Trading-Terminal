@@ -151,6 +151,7 @@ export function IndicatorPickerDialog({
   const rows = useMemo(() => {
     // Featured indicators pinned at top of the list
     const PINNED_IDS = [
+      'oa-humble-linreg-candles',
       'oa-kert',
       'oa-rms-true-range-trend',
       'oa-gaussian-filter-trend',
