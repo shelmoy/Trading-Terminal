@@ -1297,6 +1297,7 @@ export class TradingTerminal {
   private chart: ChartInstance | null = null
   private offBranding: (() => void) | null = null
   private price: SeriesApi | null = null
+  private candlesVisible = true
   /** The backtest's marker layer, made once and refilled per run. */
   private btMarkers: SeriesMarkers | null = null
   /**
@@ -2347,6 +2348,14 @@ export class TradingTerminal {
     const act = (e: Event): void => {
       const el = (e.target as HTMLElement | null)?.closest?.('[data-legend-action]')
       if (!el) return
+      if (el.getAttribute('data-legend-action') === 'candles') {
+        e.preventDefault()
+        e.stopPropagation()
+        this.candlesVisible = !this.candlesVisible
+        this.price?.applyOptions({ visible: this.candlesVisible })
+        this.setLegend(this.legendBar)
+        return
+      }
       if (el.getAttribute('data-legend-action') !== 'volume') return
       e.preventDefault()
       e.stopPropagation()
@@ -2388,6 +2397,9 @@ export class TradingTerminal {
       openInterest: this.chart?.statusLineOptions().openInterest,
       hasOpenInterest: this.chart?.hasOpenInterest,
     })
+    if (!isProfileKind(this.ctype)) {
+      runs.splice(1, 0, { text: '', tone: 'meta', action: 'candles', dim: !this.candlesVisible })
+    }
     if (isProfileKind(this.ctype)) {
       runs.splice(2, 0, { text: CHART_TYPES[this.ctype].label, tone: 'meta' })
       return runs.map((run) =>
@@ -2951,7 +2963,7 @@ export class TradingTerminal {
     this.renkoV4TrendCount = 0
     const priceSeries = (transform: SeriesTransformSpec | null) => {
       const create = () => this.chart!.addSeries(cfg.series as SeriesType, {
-        style,
+        style: { ...style, visible: this.candlesVisible },
         priceFormat: { type: 'custom', formatter: (p: number) => p.toFixed(dp) },
         ...(transform ? { transform } : {}),
       })
@@ -8602,7 +8614,7 @@ export class TradingTerminal {
           series.priceScaleId === 'right' &&
           series.type === CHART_TYPES[pane.chartType].series
       )
-      if (primary) this.price?.applyOptions(primary.style)
+      if (primary) this.price?.applyOptions({ ...primary.style, visible: this.candlesVisible })
       // A workspace saved by 2.6.0 records the transform's options with the
       // series. The chart type already chose the transform; its options come
       // back too, and are kept for this instrument like a settings edit.

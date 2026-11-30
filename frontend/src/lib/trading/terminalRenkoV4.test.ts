@@ -477,3 +477,23 @@ describe('Renko V4 terminal integration', () => {
     expect(renkoV4SettingsView(request, 'candlestick', {})).toBe(request)
   })
 })
+it('toggles the main candles from the eye without removing price data or overlays', () => {
+  const { state } = mount('oa-candle-eye', 'renko-v5')
+  const host = state as unknown as {
+    legendEl: HTMLElement
+    wireLegendActions(): void
+    setLegend(bar: Bar | null): void
+  }
+  host.wireLegendActions()
+  host.setLegend(null)
+  const overlay = state.chart.addSeries('line', { style: { color: '#ffffff' } })
+  overlay.setData([{ time: 1, value: 100 }])
+  const before = state.price.getData()
+  host.legendEl.querySelector<HTMLButtonElement>('[data-legend-action="candles"]')!.click()
+  expect(state.chart.seriesStyle(state.price)?.visible).toBe(false)
+  expect(state.price.getData()).toEqual(before)
+  expect(state.chart.seriesStyle(overlay)?.visible).not.toBe(false)
+  expect(host.legendEl.querySelector('[aria-label="Show chart candles"]')).not.toBeNull()
+  host.legendEl.querySelector<HTMLButtonElement>('[data-legend-action="candles"]')!.click()
+  expect(state.chart.seriesStyle(state.price)?.visible).toBe(true)
+})

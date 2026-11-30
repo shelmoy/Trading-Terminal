@@ -40,7 +40,7 @@ export interface LegendRun {
    *
    * Ignored by the canvas exporter, which paints a picture and has no clicks.
    */
-  action?: 'volume'
+  action?: 'volume' | 'candles'
   /** Drawn at reduced strength: the thing this run describes is switched off. */
   dim?: boolean
 }
@@ -182,6 +182,16 @@ export function legendHtml(runs: readonly LegendRun[]): string {
   return runs
     .map((run) => {
       const style = HTML_TONE_STYLE[run.tone]
+      if (run.action === 'candles') {
+        const title = run.dim ? 'Show chart candles' : 'Hide chart candles'
+        const slash = run.dim ? '<path d="M3 3l18 18"/>' : ''
+        return '<button type="button" data-legend-action="candles" title="' + title +
+          '" aria-label="' + title + '" aria-pressed="' + !run.dim +
+          '" style="display:inline-flex;vertical-align:middle;padding:2px;border:0;background:transparent;color:inherit;cursor:pointer">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
+          '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' +
+          slash + '</svg></button>'
+      }
       if (run.action !== undefined) {
         // Underlined on hover rather than boxed: it sits inside a line of
         // readout text, and a button there would read as chrome the rest of the
