@@ -115,6 +115,12 @@ export const CHART_TYPE_GROUPS: ChartTypeDef[][] = [
       transform: () => ({ type: 'renko-v5', options: { mode: 'atr', atrPeriod: 14, atrMultiplier: 1 } }),
     },
     {
+      value: 'renko-v6',
+      label: 'Renko Version 6 · Tick Pilot',
+      iconKey: 'renko-v5',
+      series: 'candlestick',
+    },
+    {
       value: 'range',
       label: 'Range Bars',
       iconKey: 'chart-range-bars',

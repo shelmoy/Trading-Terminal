@@ -497,3 +497,25 @@ it('toggles the main candles from the eye without removing price data or overlay
   host.legendEl.querySelector<HTMLButtonElement>('[data-legend-action="candles"]')!.click()
   expect(state.chart.seriesStyle(state.price)?.visible).toBe(true)
 })
+
+
+it('shows only confirmed V6 bricks and keeps same-timestamp bricks separate', async () => {
+  const stamp = Date.parse('2026-12-01T04:00:00Z')
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      status: 'ready', size: 1000, events: [
+        { id: 1, received: stamp, feed_time: stamp, boundary: 'session', bricks: [] },
+        { id: 2, received: stamp + 1, feed_time: stamp, boundary: null, bricks: [[10000, 11000], [11000, 12000]] },
+      ],
+    })))
+    .mockImplementation(() => new Promise(() => {}))
+  vi.stubGlobal('fetch', fetchMock)
+  const { state } = mount('oa-renko-v6-pilot', 'renko-v6')
+  expect(state.price.getData()).toEqual([])
+  await vi.advanceTimersByTimeAsync(10)
+  const confirmed = state.price.getData()
+  expect(confirmed.map(({ open, close }) => [open, close])).toEqual([[100, 110], [110, 120]])
+  expect(confirmed[1].time).toBeGreaterThan(confirmed[0].time)
+  state.onTick({ ltp: 990, timeSec: stamp / 1000 })
+  expect(state.price.getData()).toEqual(confirmed)
+})

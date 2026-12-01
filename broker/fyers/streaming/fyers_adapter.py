@@ -456,6 +456,9 @@ class FyersAdapter:
 
     def _on_open(self):
         """Handle WebSocket connection open"""
+        from uuid import uuid4
+
+        self._renko_v6_segment = uuid4().hex
         self.logger.info("Fyers WebSocket connection opened")
 
     def _on_close(self):
@@ -520,6 +523,15 @@ class FyersAdapter:
                 if mapped_data.get("ltp"):
                     self.last_ltp[full_symbol] = mapped_data["ltp"]
                 latest_quote[full_symbol] = self._quote_fields_for_depth(fyers_data, mapped_data)
+
+            if fyers_type == "if" and update_type == "live":
+                from services.renko_v6 import capture
+
+                capture(
+                    self.userid, "fyers", matched_subscription["exchange"],
+                    matched_subscription["symbol"], getattr(self, "_renko_v6_segment", None),
+                    mapped_data.get("exchange_time"), mapped_data.get("ltp"),
+                )
 
             dispatches: list[tuple[Callable, str]] = []
             if fyers_type == "dp":

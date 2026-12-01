@@ -289,6 +289,10 @@ class KotakWebSocketAdapter(BaseBrokerWebSocketAdapter):
 
         def on_open_internal():
             """Internal callback when WebSocket transport opens."""
+            from uuid import uuid4
+
+            self._renko_v6_segment = uuid4().hex
+            self._renko_v6_seen = set()
             logger.info("Kotak WebSocket transport opened")
             # Reset reconnection state only when connection actually succeeds
             with self._lock:
@@ -416,6 +420,8 @@ class KotakWebSocketAdapter(BaseBrokerWebSocketAdapter):
             # below, which carries the last book along in the stored state.
             has_depth_data = "bids" in parsed_data and "asks" in parsed_data
             has_ltp_data = ltp and float(ltp) > 0
+            is_v6_index_event = parsed_data.pop("_renko_index_event", False)
+            v6_feed_time = parsed_data.get("ltt")
 
             # Create symbol key - following AliceBlue pattern
             symbol_key = f"{broker_exchange}|{token}"
@@ -690,6 +696,20 @@ class KotakWebSocketAdapter(BaseBrokerWebSocketAdapter):
                     logger.debug(f"Updated depth cache: {exchange}:{symbol}")
             else:
                 logger.debug(f"No mapping found for {mapping_key}")
+
+            if exchange and symbol and has_ltp_data and is_v6_index_event:
+                from services.renko_v6 import capture
+
+                seen = getattr(self, "_renko_v6_seen", None)
+                if seen is not None:
+                    key = (exchange, symbol)
+                    if key in seen:
+                        capture(
+                            self._user_id, "kotak", exchange, symbol,
+                            self._renko_v6_segment, v6_feed_time, ltp,
+                        )
+                    # A first index packet may be the subscription snapshot.
+                    seen.add(key)
 
             # Publish outside lock to avoid blocking other adapter operations
             for topic, publish_data in publish_queue:

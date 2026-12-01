@@ -661,6 +661,7 @@ class KotakSFeedWebSocket:
 
     def _to_index(self, decoded):
         quote = {
+            "_renko_index_event": True,
             "bid": 0.0,
             "ask": 0.0,
             "open": decoded.get("open_price", 0.0),

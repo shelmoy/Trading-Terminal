@@ -173,6 +173,7 @@ import { calculateRenkoV3BoxSize } from './renkoV3Transform'
 import { RenkoV4Run, withRenkoV4Run, type RenkoV4Options } from './renkoV4Transform'
 import { RENKO_V4_DEFAULTS, renkoV4HistoryInterval, renkoV4Options, renkoV4SettingsView } from './renkoV4Settings'
 import { isConfirmedRenko } from './renkoV5Transform'
+import { followRenkoV6, renkoV6Bar } from './renkoV6Feed'
 import { RenkoV5Quote } from './renkoV5Quote'
 import { restoreRenkoV4, saveRenkoV4 } from './renkoV4Persistence'
 import { confirmedRenkoV4History, renkoV4RunKeys } from './renkoV4History'
@@ -1298,6 +1299,14 @@ export class TradingTerminal {
   private offBranding: (() => void) | null = null
   private price: SeriesApi | null = null
   private candlesVisible = true
+  private v6Feed: AbortController | null = null
+  private v6Bars: Bar[] = []
+  private v6Status = ''
+  private v6Coverage = ''
+  private v6Gaps = 0
+  private v6Markers: SeriesMarkers | null = null
+  private v6Boundary: 'session' | 'gap' | null = null
+  private v6Marks: SeriesMarker[] = []
   /** The backtest's marker layer, made once and refilled per run. */
   private btMarkers: SeriesMarkers | null = null
   /**
@@ -1968,6 +1977,7 @@ export class TradingTerminal {
    * forms the elements, again on every tick.
    */
   private get shownBars(): readonly Bar[] {
+    if (this.ctype === 'renko-v6') return this.v6Bars
     return this.chart && this.transformed() ? this.chart.primaryBars() : this.rawBars
   }
 
@@ -1979,7 +1989,7 @@ export class TradingTerminal {
    */
   private drawnBars(replaying = this.replayActive()): readonly Bar[] {
     if (this.chart && this.transformed()) return this.chart.primaryBars()
-    return replaying ? (this.price?.getData() ?? []) : this.rawBars
+    return replaying ? (this.price?.getData() ?? []) : this.shownBars
   }
 
   /**
@@ -2011,11 +2021,74 @@ export class TradingTerminal {
     this.setVolumeData(drawn, volumeUnderElements(drawn, raw))
   }
 
+  private connectRenkoV6() {
+    this.v6Feed?.abort()
+    this.v6Feed = null
+    this.v6Bars = []
+    this.v6Coverage = ''
+    this.v6Gaps = 0
+    this.v6Boundary = null
+    this.v6Markers = null
+    this.v6Marks = []
+    const sym = this.sym
+    if (this.ctype !== 'renko-v6' || !sym) return
+    const controller = new AbortController()
+    this.v6Feed = controller
+    this.v6Status = 'Loading verified tick history…'
+    void followRenkoV6({ symbol: sym.symbol, exchange: sym.exchange }, controller.signal, (data) => {
+      if (controller.signal.aborted) return
+      const wasEmpty = this.v6Bars.length === 0
+      for (const event of data.events) {
+        if (!this.v6Coverage) this.v6Coverage = this.fmtRenkoV6Time(event.received)
+        if (event.boundary) this.v6Boundary = event.boundary
+        if (event.boundary === 'gap') this.v6Gaps += 1
+        for (const brick of event.bricks) {
+          const bar = renkoV6Bar(event, brick, this.v6Bars.at(-1)?.time ?? -Infinity)
+          this.v6Bars.push(bar)
+          this.price?.update(bar)
+          if (this.v6Boundary) {
+            this.v6Marks.push({
+              time: bar.time, position: 'aboveBar', shape: 'circle',
+              color: '#e0b020', size: 'tiny', text: this.v6Boundary === 'gap' ? 'Feed gap' : 'Session start',
+            })
+            this.v6Boundary = null
+          }
+        }
+      }
+      if (this.v6Marks.length > 0 && data.events.length) {
+        this.v6Markers ??= this.price?.createMarkers(() => this.v6Bars) ?? null
+        this.v6Markers?.setMarkers(this.v6Marks)
+      }
+      if (wasEmpty && this.v6Bars.length > 0) this.chart?.fitContent()
+      this.shownCount = this.v6Bars.length
+      this.v6Status = data.size
+        ? `V6 · ${this.fmt(data.size / 100)} pt · ${this.v6Coverage ? 'Ticks from ' + this.v6Coverage : 'Waiting for verified ticks'}${this.v6Gaps ? ' · Feed gaps: ' + this.v6Gaps : ''}`
+        : 'V6 · Waiting for verified ATR history'
+      this.refreshLegend()
+    }, (message) => {
+      if (controller.signal.aborted) return
+      this.v6Status = message
+      this.refreshLegend()
+    })
+  }
+
+  private fmtRenkoV6Time(milliseconds: number): string {
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    }).format(milliseconds)
+  }
+
   private setPriceData() {
     // History can finish during replay. Keep its live snapshot up to date,
     // but leave both displayed series and their timeline to the playhead.
     if (this.replayOwnsDisplay()) return
     if (!this.price || !this.volume) return
+    if (this.ctype === 'renko-v6') {
+      this.price.setData(this.v6Bars)
+      this.volume.setData([])
+      this.refreshLegend()
+      return
+    }
     // Always the raw bars. On a transformed chart type the chart forms the
     // elements from them, so a tick, history paging and replay all speak bars.
     if (isConfirmedRenko(this.ctype)) this.renkoV4Run?.resumeLive()
@@ -2149,6 +2222,7 @@ export class TradingTerminal {
    * Returns false when the caller must rebuild instead.
    */
   private updateLiveBar(bar: Bar): boolean {
+    if (this.ctype === 'renko-v6') return true
     if (!this.price || !this.volume) return false
     // `update` appends or replaces by time on its own, which is exactly the
     // append-or-replace the caller has already applied to `rawBars`.
@@ -2385,7 +2459,7 @@ export class TradingTerminal {
     if (!sym) return []
     const runs = buildChartLegend({
       symbol: formatTradingSymbol(sym.symbol),
-      interval: isConfirmedRenko(this.ctype) ? 'Price' : this.interval,
+      interval: this.ctype === 'renko-v6' || isConfirmedRenko(this.ctype) ? 'Price' : this.interval,
       exchange: sym.exchange,
       lotsize: sym.lots ? sym.lotsize : null,
       bar:
@@ -2397,6 +2471,7 @@ export class TradingTerminal {
       openInterest: this.chart?.statusLineOptions().openInterest,
       hasOpenInterest: this.chart?.hasOpenInterest,
     })
+    if (this.ctype === 'renko-v6' && this.v6Status) runs.push({ text: this.v6Status, tone: 'meta' })
     if (!isProfileKind(this.ctype)) {
       runs.splice(1, 0, { text: '', tone: 'meta', action: 'candles', dim: !this.candlesVisible })
     }
@@ -2844,6 +2919,7 @@ export class TradingTerminal {
     // The primitives registered here belonged to the chart just destroyed.
     this.screenshotExcluded.length = 0
     this.container.innerHTML = ''
+    this.connectRenkoV6()
     const { mode, appMode } = this.getTheme()
     const theme = buildChartTheme(mode, appMode)
     this.chartTheme = theme
@@ -6579,6 +6655,10 @@ export class TradingTerminal {
    * choosing on hindsight, which is the one thing replay exists to remove.
    */
   startReplay(startIndex?: number): void {
+    if (this.ctype === 'renko-v6') {
+      this.toast('Chart replay is unavailable for the V6 pilot.', '')
+      return
+    }
     if (this.dataUnavailable()) return
     if (
       this.replayOwnsDisplay() ||
@@ -8007,7 +8087,7 @@ export class TradingTerminal {
       this.toast(`Using ${interval} bars for ${CHART_TYPES[v].label}`, '')
     } else if (previous !== v && this.usesKotakRenkoIndex() && this.rest) {
       this.reloadCurrent()
-    } else if (this.rawBars.length) this.buildChart()
+    } else if (this.rawBars.length || v === 'renko-v6' || previous === 'renko-v6') this.buildChart()
     return v
   }
   setProduct(p: string) {
@@ -8971,6 +9051,7 @@ export class TradingTerminal {
   }
 
   destroy() {
+    this.v6Feed?.abort()
     if (this.destroyed) return
     // Optional: a terminal built without its fields (a test double) has none.
     this.undoHistory?.destroy()
