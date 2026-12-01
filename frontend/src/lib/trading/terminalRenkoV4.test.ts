@@ -519,3 +519,20 @@ it('shows only confirmed V6 bricks and keeps same-timestamp bricks separate', as
   state.onTick({ ltp: 990, timeSec: stamp / 1000 })
   expect(state.price.getData()).toEqual(confirmed)
 })
+
+
+it('explains an empty V6 chart after market close without waiting for live ticks', async () => {
+  vi.setSystemTime(new Date('2026-12-01T10:20:00Z'))
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'ready', size: 1200, events: [] })))
+    .mockImplementation(() => new Promise(() => {}))
+  vi.stubGlobal('fetch', fetchMock)
+  const { terminal, state } = mount('oa-renko-v6-closed', 'renko-v6', undefined, 'fyers')
+  const cb = (terminal as unknown as { cb: { onRenkoV6Empty?: (message: string | null) => void } }).cb
+  cb.onRenkoV6Empty = vi.fn()
+  await vi.advanceTimersByTimeAsync(10)
+  expect(fetchMock.mock.calls[0][0]).toContain('wait=0&prepare=0')
+  expect(cb.onRenkoV6Empty).toHaveBeenCalledWith(expect.stringContaining('The market is closed'))
+  expect(state.price.getData()).toEqual([])
+  expect(CHART_TYPES['renko-v6'].iconKey).toBe('renko-v6')
+})

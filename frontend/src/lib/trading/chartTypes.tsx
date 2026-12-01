@@ -117,7 +117,7 @@ export const CHART_TYPE_GROUPS: ChartTypeDef[][] = [
     {
       value: 'renko-v6',
       label: 'Renko Version 6 · Tick Pilot',
-      iconKey: 'renko-v5',
+      iconKey: 'renko-v6',
       series: 'candlestick',
     },
     {
@@ -227,12 +227,13 @@ const s = {
 }
 
 /** Three rounded bricks and a separate version badge, on the toolbar's 16px grid. */
-function RenkoVersionIcon({ version }: { version: 2 | 3 | 4 | 5 }) {
+function RenkoVersionIcon({ version }: { version: 2 | 3 | 4 | 5 | 6 }) {
   const numeral = {
     2: 'M11 10.5h2.5v1.5L11 14h2.5',
     3: 'M11 10.5h2.5V14H11m.5-1.75h2',
     4: 'M11 10.5v1.75h2.5m0-1.75V14',
     5: 'M13.5 10.5H11v1.75h2.5V14H11',
+    6: 'M13.5 10.5H11V14h2.5v-1.75H11',
   }[version]
   return (
     <svg
@@ -280,6 +281,8 @@ export function chartTypeIcon(iconKey: string): ReactNode {
       return <RenkoVersionIcon version={4} />
     case 'renko-v5':
       return <RenkoVersionIcon version={5} />
+    case 'renko-v6':
+      return <RenkoVersionIcon version={6} />
     case 'tpo':
       return (
         <svg viewBox="0 0 24 24" {...s} strokeWidth={lineStroke24(16)}>

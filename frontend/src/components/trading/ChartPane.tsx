@@ -385,6 +385,7 @@ export function ChartPane({
    * data or a failure. The gate holds the dots back for a fast load.
    */
   const [chartState, setChartState] = useState<ChartStateView | null>(null)
+  const [renkoV6Empty, setRenkoV6Empty] = useState<string | null>(null)
   const chartStateGate = useRef<ChartStateGate | null>(null)
   // Before the terminal boots below, so its first load has somewhere to go.
   useEffect(() => {
@@ -622,6 +623,7 @@ export function ChartPane({
       // The legend readout is a second switch for the same thing as the context
       // menu row, so the menu label has to follow it.
       onVolumeChange: (on) => current && setVolumeOn(on),
+      onRenkoV6Empty: (message) => current && setRenkoV6Empty(message),
       onChartState: (state) => {
         if (current) {
           chartStateGate.current?.set(state)
@@ -1732,9 +1734,24 @@ export function ChartPane({
 
         {/* Nothing on this pane takes input until it has been built. */}
         {!ready && <div className="absolute inset-0" aria-hidden="true" />}
+        {chartType === 'renko-v6' && renkoV6Empty && (
+          <div className="pointer-events-none absolute inset-0 z-[15] grid place-items-center p-3">
+            <div className="pointer-events-auto max-w-sm rounded-lg border border-border bg-popover/95 px-4 py-3 text-center shadow-lg">
+              <p className="text-sm font-medium">Renko V6</p>
+              <p role="status" className="mt-1 text-xs text-muted-foreground">{renkoV6Empty}</p>
+              <button
+                type="button"
+                className="mt-3 rounded border border-border px-2 py-1 text-xs hover:bg-accent"
+                onClick={() => terminalRef.current?.setChartType('candlestick')}
+              >
+                View regular candles
+              </button>
+            </div>
+          </div>
+        )}
         <ChartStateOverlay
           view={
-            chartState ??
+            (chartType === 'renko-v6' && renkoV6Empty ? null : chartState) ??
             (!ready && bootSlow ? { kind: 'loading', symbol: '', interval: '' } : null)
           }
           onRetry={() => terminalRef.current?.retryLoad()}

@@ -33,14 +33,16 @@ export async function followRenkoV6(
   const params = new URLSearchParams(instrument)
   let after = 0
   let nextPrepare = 0
+  let firstRead = true
   while (!signal.aborted) {
     params.set('after', String(after))
-    params.set('wait', '1')
-    params.set('prepare', Date.now() >= nextPrepare ? '1' : '0')
+    const prepare = !firstRead && Date.now() >= nextPrepare
+    params.set('wait', firstRead || prepare ? '0' : '1')
+    params.set('prepare', prepare ? '1' : '0')
     if (params.get('prepare') === '1') nextPrepare = Date.now() + 60_000
     try {
       const response = await fetch('/trading/api/renko-v6?' + params, {
-        signal,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
         headers: { Accept: 'application/json' },
       })
       if (response.status === 400 || response.status === 401) {
@@ -52,7 +54,9 @@ export async function followRenkoV6(
       if (signal.aborted) return
       onData(data)
       after = data.events.at(-1)?.id ?? after
-      if (data.status === 'ready') continue
+      const initial = firstRead
+      firstRead = false
+      if (initial || data.status === 'ready') continue
     } catch {
       if (signal.aborted) return
       onError('V6 connection interrupted. Reconnecting…')

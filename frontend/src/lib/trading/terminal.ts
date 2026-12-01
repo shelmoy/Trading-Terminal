@@ -716,6 +716,7 @@ export interface TerminalCallbacks {
    * over the chart, with Try again calling `retryLoad`.
    */
   onChartState?(state: ChartStateView): void
+  onRenkoV6Empty?(message: string | null): void
   /** The volume histogram was switched from the legend readout. */
   onVolumeChange?(on: boolean): void
   /**
@@ -2031,7 +2032,11 @@ export class TradingTerminal {
     this.v6Markers = null
     this.v6Marks = []
     const sym = this.sym
-    if (this.ctype !== 'renko-v6' || !sym) return
+    if (this.ctype !== 'renko-v6' || !sym) {
+      this.cb.onRenkoV6Empty?.(null)
+      return
+    }
+    this.cb.onRenkoV6Empty?.('Checking for saved tick bricks…')
     const controller = new AbortController()
     this.v6Feed = controller
     this.v6Status = 'Loading verified tick history…'
@@ -2061,6 +2066,16 @@ export class TradingTerminal {
       }
       if (wasEmpty && this.v6Bars.length > 0) this.chart?.fitContent()
       this.shownCount = this.v6Bars.length
+      const now = nowSec()
+      const marketOpen = isTradingSessionOpenForCandles(sym.exchange, now, now)
+      const empty = marketOpen
+        ? this.v6Coverage
+          ? 'Verified ticks are arriving. The first brick appears when price moves a full brick size.'
+          : data.size
+            ? 'Waiting for the first verified tick.'
+            : 'Waiting for enough verified candle history to set the session brick size.'
+        : 'The market is closed. V6 will start printing bricks when verified live ticks resume and price moves a full brick size.'
+      this.cb.onRenkoV6Empty?.(this.v6Bars.length ? null : empty)
       this.v6Status = data.size
         ? `V6 · ${this.fmt(data.size / 100)} pt · ${this.v6Coverage ? 'Ticks from ' + this.v6Coverage : 'Waiting for verified ticks'}${this.v6Gaps ? ' · Feed gaps: ' + this.v6Gaps : ''}`
         : 'V6 · Waiting for verified ATR history'
@@ -2068,6 +2083,7 @@ export class TradingTerminal {
     }, (message) => {
       if (controller.signal.aborted) return
       this.v6Status = message
+      if (!this.v6Bars.length) this.cb.onRenkoV6Empty?.(message)
       this.refreshLegend()
     })
   }
