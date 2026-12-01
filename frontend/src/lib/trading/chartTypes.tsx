@@ -121,6 +121,12 @@ export const CHART_TYPE_GROUPS: ChartTypeDef[][] = [
       series: 'candlestick',
     },
     {
+      value: 'renko-v6-close',
+      label: 'Renko V6 · Market Close History',
+      iconKey: 'renko-v6',
+      series: 'candlestick',
+    },
+    {
       value: 'range',
       label: 'Range Bars',
       iconKey: 'chart-range-bars',

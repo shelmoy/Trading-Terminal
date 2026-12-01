@@ -29,9 +29,10 @@ export async function followRenkoV6(
   signal: AbortSignal,
   onData: (data: RenkoV6Response) => void,
   onError: (message: string) => void,
+  recordOnly = false,
 ): Promise<void> {
   const params = new URLSearchParams(instrument)
-  let after = 0
+  let after = recordOnly ? Number.MAX_SAFE_INTEGER : 0
   let nextPrepare = 0
   let firstRead = true
   while (!signal.aborted) {

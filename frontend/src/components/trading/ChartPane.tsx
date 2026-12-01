@@ -1273,6 +1273,26 @@ export function ChartPane({
             on screen: the size, how it is measured, and the reversal are what
             a trader changes while reading boxes, so they get a click rather
             than a trip through the chart settings Price tab. */}
+          {(chartType === 'renko-v6' || chartType === 'renko-v6-close') && (
+            <button
+              type="button"
+              className="rounded border border-border px-2 py-1 text-xs hover:bg-accent"
+              onClick={() => terminalRef.current?.setChartType(chartType === 'renko-v6' ? 'renko-v6-close' : 'renko-v6')}
+            >
+              {chartType === 'renko-v6' ? 'Market Close History' : 'Verified Ticks'}
+            </button>
+          )}
+          {chartType === 'renko-v6-close' && (['1D', '5D', '1M'] as const).map((range) => (
+            <button
+              key={range}
+              type="button"
+              aria-label={`V6 history ${range}`}
+              className="rounded px-1.5 py-1 text-xs hover:bg-accent"
+              onClick={() => terminalRef.current?.setRenkoV6HistoryRange(range)}
+            >
+              {range}
+            </button>
+          ))}
           {isBoxChartType(chartType) && (
             <Tip
               tip={{
@@ -1734,11 +1754,20 @@ export function ChartPane({
 
         {/* Nothing on this pane takes input until it has been built. */}
         {!ready && <div className="absolute inset-0" aria-hidden="true" />}
-        {chartType === 'renko-v6' && renkoV6Empty && (
+        {(chartType === 'renko-v6' || chartType === 'renko-v6-close') && renkoV6Empty && (
           <div className="pointer-events-none absolute inset-0 z-[15] grid place-items-center p-3">
             <div className="pointer-events-auto max-w-sm rounded-lg border border-border bg-popover/95 px-4 py-3 text-center shadow-lg">
               <p className="text-sm font-medium">Renko V6</p>
               <p role="status" className="mt-1 text-xs text-muted-foreground">{renkoV6Empty}</p>
+              {chartType === 'renko-v6' && (
+                <button
+                  type="button"
+                  className="mt-3 mr-2 rounded border border-border px-2 py-1 text-xs hover:bg-accent"
+                  onClick={() => terminalRef.current?.setChartType('renko-v6-close')}
+                >
+                  Market Close History
+                </button>
+              )}
               <button
                 type="button"
                 className="mt-3 rounded border border-border px-2 py-1 text-xs hover:bg-accent"
@@ -1751,7 +1780,7 @@ export function ChartPane({
         )}
         <ChartStateOverlay
           view={
-            (chartType === 'renko-v6' && renkoV6Empty ? null : chartState) ??
+            ((chartType === 'renko-v6' || chartType === 'renko-v6-close') && renkoV6Empty ? null : chartState) ??
             (!ready && bootSlow ? { kind: 'loading', symbol: '', interval: '' } : null)
           }
           onRetry={() => terminalRef.current?.retryLoad()}

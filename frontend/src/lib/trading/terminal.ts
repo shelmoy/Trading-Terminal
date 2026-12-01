@@ -174,6 +174,7 @@ import { RenkoV4Run, withRenkoV4Run, type RenkoV4Options } from './renkoV4Transf
 import { RENKO_V4_DEFAULTS, renkoV4HistoryInterval, renkoV4Options, renkoV4SettingsView } from './renkoV4Settings'
 import { isConfirmedRenko } from './renkoV5Transform'
 import { followRenkoV6, renkoV6Bar } from './renkoV6Feed'
+import { renkoV6CloseHistory, renkoV6HistoryDate, type HistoryCandle, type RenkoV6HistoryRange } from './renkoV6CloseHistory'
 import { RenkoV5Quote } from './renkoV5Quote'
 import { restoreRenkoV4, saveRenkoV4 } from './renkoV4Persistence'
 import { confirmedRenkoV4History, renkoV4RunKeys } from './renkoV4History'
@@ -1305,6 +1306,8 @@ export class TradingTerminal {
   private v6Status = ''
   private v6Coverage = ''
   private v6Gaps = 0
+  private v6HistoryTicket = 0
+  private v6HistoryRange: RenkoV6HistoryRange = '1D'
   private v6Markers: SeriesMarkers | null = null
   private v6Boundary: 'session' | 'gap' | null = null
   private v6Marks: SeriesMarker[] = []
@@ -1896,12 +1899,14 @@ export class TradingTerminal {
   /* ── OpenAlgo REST gateway (public /api/v1, apikey in body) ───────────── */
   async api<T = { status?: string; message?: string; data?: unknown; mode?: string }>(
     path: string,
-    body: Record<string, unknown> = {}
+    body: Record<string, unknown> = {},
+    signal?: AbortSignal
   ): Promise<T> {
     const res = await fetch(`/api/v1/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ apikey: this.apiKey, ...body }),
+      signal,
     })
     const j = (await res.json().catch(() => ({}))) as T & { status?: string; message?: string }
     if (!res.ok || j.status === 'error')
@@ -1978,7 +1983,7 @@ export class TradingTerminal {
    * forms the elements, again on every tick.
    */
   private get shownBars(): readonly Bar[] {
-    if (this.ctype === 'renko-v6') return this.v6Bars
+    if (this.isV6Chart()) return this.v6Bars
     return this.chart && this.transformed() ? this.chart.primaryBars() : this.rawBars
   }
 
@@ -2022,6 +2027,48 @@ export class TradingTerminal {
     this.setVolumeData(drawn, volumeUnderElements(drawn, raw))
   }
 
+  private isV6Chart(type = this.ctype): boolean {
+    return type === 'renko-v6' || type === 'renko-v6-close'
+  }
+
+  setRenkoV6HistoryRange(range: RenkoV6HistoryRange): void {
+    this.v6HistoryRange = range
+    if (this.ctype === 'renko-v6-close' && this.v6Feed) void this.loadRenkoV6CloseHistory(this.v6Feed.signal)
+  }
+
+  private async loadRenkoV6CloseHistory(signal: AbortSignal): Promise<void> {
+    const sym = this.sym
+    if (!sym) return
+    const ticket = ++this.v6HistoryTicket
+    const range = this.v6HistoryRange
+    const now = nowSec()
+    const day = 86_400
+    const lookback = range === '1M' ? 39 : range === '5D' ? 17 : 10
+    this.cb.onRenkoV6Empty?.('Loading completed five-minute candles…')
+    this.v6Status = 'V6 · Market Close History · Estimated'
+    this.v6Bars = []
+    this.setPriceData()
+    try {
+      const candles: HistoryCandle[] = []
+      for (let offset = lookback; offset >= 0; offset -= 12) {
+        const response = await this.api<{ data?: HistoryCandle[] }>('history', {
+          symbol: sym.symbol, exchange: sym.exchange, interval: '5m',
+          start_date: renkoV6HistoryDate(now - offset * day),
+          end_date: renkoV6HistoryDate(now - Math.max(0, offset - 11) * day),
+        }, signal)
+        if (signal.aborted || ticket !== this.v6HistoryTicket) return
+        candles.push(...(response.data ?? []))
+      }
+      this.v6Bars = renkoV6CloseHistory(candles, sym.exchange, range, now)
+      this.setPriceData()
+      this.chart?.fitContent()
+      this.cb.onRenkoV6Empty?.(this.v6Bars.length ? null : 'No estimated bricks for this range. Try a longer range to load more completed sessions.')
+    } catch {
+      if (signal.aborted || ticket !== this.v6HistoryTicket) return
+      this.cb.onRenkoV6Empty?.('The broker history could not be loaded. Select a range to try again.')
+    }
+  }
+
   private connectRenkoV6() {
     this.v6Feed?.abort()
     this.v6Feed = null
@@ -2032,13 +2079,18 @@ export class TradingTerminal {
     this.v6Markers = null
     this.v6Marks = []
     const sym = this.sym
-    if (this.ctype !== 'renko-v6' || !sym) {
+    if (!this.isV6Chart() || !sym) {
       this.cb.onRenkoV6Empty?.(null)
       return
     }
     this.cb.onRenkoV6Empty?.('Checking for saved tick bricks…')
     const controller = new AbortController()
     this.v6Feed = controller
+    if (this.ctype === 'renko-v6-close') {
+      void this.loadRenkoV6CloseHistory(controller.signal)
+      void followRenkoV6({ symbol: sym.symbol, exchange: sym.exchange }, controller.signal, () => {}, () => {}, true)
+      return
+    }
     this.v6Status = 'Loading verified tick history…'
     void followRenkoV6({ symbol: sym.symbol, exchange: sym.exchange }, controller.signal, (data) => {
       if (controller.signal.aborted) return
@@ -2099,7 +2151,7 @@ export class TradingTerminal {
     // but leave both displayed series and their timeline to the playhead.
     if (this.replayOwnsDisplay()) return
     if (!this.price || !this.volume) return
-    if (this.ctype === 'renko-v6') {
+    if (this.isV6Chart()) {
       this.price.setData(this.v6Bars)
       this.volume.setData([])
       this.refreshLegend()
@@ -2238,7 +2290,7 @@ export class TradingTerminal {
    * Returns false when the caller must rebuild instead.
    */
   private updateLiveBar(bar: Bar): boolean {
-    if (this.ctype === 'renko-v6') return true
+    if (this.isV6Chart()) return true
     if (!this.price || !this.volume) return false
     // `update` appends or replaces by time on its own, which is exactly the
     // append-or-replace the caller has already applied to `rawBars`.
@@ -2475,7 +2527,7 @@ export class TradingTerminal {
     if (!sym) return []
     const runs = buildChartLegend({
       symbol: formatTradingSymbol(sym.symbol),
-      interval: this.ctype === 'renko-v6' || isConfirmedRenko(this.ctype) ? 'Price' : this.interval,
+      interval: this.isV6Chart() || isConfirmedRenko(this.ctype) ? 'Price' : this.interval,
       exchange: sym.exchange,
       lotsize: sym.lots ? sym.lotsize : null,
       bar:
@@ -2487,7 +2539,7 @@ export class TradingTerminal {
       openInterest: this.chart?.statusLineOptions().openInterest,
       hasOpenInterest: this.chart?.hasOpenInterest,
     })
-    if (this.ctype === 'renko-v6' && this.v6Status) runs.push({ text: this.v6Status, tone: 'meta' })
+    if (this.isV6Chart() && this.v6Status) runs.push({ text: this.v6Status, tone: 'meta' })
     if (!isProfileKind(this.ctype)) {
       runs.splice(1, 0, { text: '', tone: 'meta', action: 'candles', dim: !this.candlesVisible })
     }
@@ -2935,7 +2987,6 @@ export class TradingTerminal {
     // The primitives registered here belonged to the chart just destroyed.
     this.screenshotExcluded.length = 0
     this.container.innerHTML = ''
-    this.connectRenkoV6()
     const { mode, appMode } = this.getTheme()
     const theme = buildChartTheme(mode, appMode)
     this.chartTheme = theme
@@ -3123,6 +3174,7 @@ export class TradingTerminal {
     // to be re-established against the new one or the pane silently drops out
     // of the group it still believes it is in.
     this.joinLink()
+    this.connectRenkoV6()
     this.setPriceData()
     if (!this.preparingWorkspace) this.installComparisons()
     this.installProfile()
@@ -6671,7 +6723,7 @@ export class TradingTerminal {
    * choosing on hindsight, which is the one thing replay exists to remove.
    */
   startReplay(startIndex?: number): void {
-    if (this.ctype === 'renko-v6') {
+    if (this.isV6Chart()) {
       this.toast('Chart replay is unavailable for the V6 pilot.', '')
       return
     }
@@ -8103,7 +8155,7 @@ export class TradingTerminal {
       this.toast(`Using ${interval} bars for ${CHART_TYPES[v].label}`, '')
     } else if (previous !== v && this.usesKotakRenkoIndex() && this.rest) {
       this.reloadCurrent()
-    } else if (this.rawBars.length || v === 'renko-v6' || previous === 'renko-v6') this.buildChart()
+    } else if (this.rawBars.length || this.isV6Chart(v) || this.isV6Chart(previous)) this.buildChart()
     return v
   }
   setProduct(p: string) {
