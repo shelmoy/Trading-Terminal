@@ -22,3 +22,4 @@
 *~
 
 # Keep the directory but ignore its contents beyond the exceptions above.
+!adaptive_renko_supertrend.js

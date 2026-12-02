@@ -40,7 +40,7 @@ const list = () => screen.getByLabelText('Search indicators').closest('div')?.pa
 beforeEach(() => localStorage.clear())
 
 describe('IndicatorPickerDialog', () => {
-  it('pins Humble LinReg Candles above KERT and the older featured studies', async () => {
+  it('pins Adaptive Renko Supertrend above the older featured studies', async () => {
     const user = userEvent.setup()
     const rms = {
       id: 'oa-rms-true-range-trend',
@@ -50,14 +50,16 @@ describe('IndicatorPickerDialog', () => {
     const gaussian = { id: 'oa-gaussian-filter-trend', name: 'Gaussian Filter Trend', category: 'Trend' }
     const kert = { id: 'oa-kert', name: 'KERT', category: 'Momentum' }
     const linreg = { id: 'oa-humble-linreg-candles', name: 'Humble LinReg Candles', category: 'Trend' }
-    const props = renderPicker({ catalog: [...CATALOG, gaussian, rms, kert, linreg] })
-    const [first, second, third, fourth] = within(list()).getAllByTitle(/^Add /)
-    expect(first).toHaveAttribute('title', 'Add Humble LinReg Candles')
-    expect(second).toHaveAttribute('title', 'Add Kaufman Efficiency Ratio TRIX [NJ]')
-    expect(third).toHaveAttribute('title', 'Add RMS True Range Trend [BackQuant]')
-    expect(fourth).toHaveAttribute('title', 'Add Gaussian Filter Trend')
+    const adaptive = { id: 'oa-adaptive-renko-supertrend', name: 'Adaptive Renko Supertrend', category: 'Trend' }
+    const props = renderPicker({ catalog: [...CATALOG, gaussian, rms, kert, linreg, adaptive] })
+    const [first, second, third, fourth, fifth] = within(list()).getAllByTitle(/^Add /)
+    expect(first).toHaveAttribute('title', 'Add Adaptive Renko Supertrend')
+    expect(second).toHaveAttribute('title', 'Add Humble LinReg Candles')
+    expect(third).toHaveAttribute('title', 'Add Kaufman Efficiency Ratio TRIX [NJ]')
+    expect(fourth).toHaveAttribute('title', 'Add RMS True Range Trend [BackQuant]')
+    expect(fifth).toHaveAttribute('title', 'Add Gaussian Filter Trend')
     await user.click(first)
-    expect(props.onAdd).toHaveBeenCalledWith(linreg.id)
+    expect(props.onAdd).toHaveBeenCalledWith(adaptive.id)
   })
 
   it('builds the rail from the categories the registry actually uses', () => {
