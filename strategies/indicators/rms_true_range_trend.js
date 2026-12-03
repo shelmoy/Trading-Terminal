@@ -53,7 +53,7 @@ export default function ({ registerIndicator, sourceValues, withAlpha }) {
     category: 'Trend',
     placement: 'onchart',
     inputs: [
-      { key: 'src', type: 'source', label: 'Trend Source', default: 'hl2', group: calcGroup },
+      { key: 'src', type: 'source', label: 'Trend Source', default: 'hl2', allowStudyOutputs: true, group: calcGroup },
       { key: 'rmsLen', type: 'number', label: 'RMS Length', default: 14, min: 2, step: 1, group: calcGroup, inline: 'RMS' },
       { key: 'factor', type: 'number', label: 'Multiplier', default: 2, min: 0.1, step: 0.05, group: calcGroup, inline: 'RMS' },
       { key: 'breakOnFlip', type: 'boolean', label: 'Break Trail On Flips', default: true, group: trendGroup },

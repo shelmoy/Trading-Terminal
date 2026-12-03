@@ -36,6 +36,7 @@ import {
 import { numberProblem, pickedPrice } from '@/lib/trading/inputValidation'
 import { isScriptInstance } from '@/lib/trading/openscriptFiles'
 import { scriptIntervalChoices } from '@/lib/trading/openscriptIntervals'
+import type { IndicatorStudySource } from 'openalgo-charts'
 import type { IndicatorField, IndicatorSettingsRequest, InputPick } from '@/lib/trading/terminal'
 import { cn } from '@/lib/utils'
 import { PlotStyleRow } from './PlotStyleRow'
@@ -544,26 +545,39 @@ export function SettingsField({
   // An OpenScript study arrives here with its options already rebuilt, since
   // the language takes neither the empty value nor a code such as `D`.
   if (field.type === 'source' || field.type === 'select' || field.type === 'interval') {
+    const optionKey = (option: unknown) => {
+      const study = option as Partial<IndicatorStudySource> | null
+      return field.type === 'source' && study?.kind === 'indicator'
+        ? JSON.stringify([study.instanceId, study.plotKey])
+        : String(option ?? '')
+    }
     const opts = field.options
-      ? field.options.map((o) => ({ label: o.label, value: String(o.value) }))
+      ? [...field.options]
       : field.type === 'interval'
         ? [{ label: 'Chart interval', value: '' }]
         : (field.type === 'source' ? SOURCES : LINE_STYLES).map((o) => ({
             label: o.charAt(0).toUpperCase() + o.slice(1),
             value: o,
           }))
+    const selected = optionKey(value)
+    if (field.type === 'source' && selected && !opts.some((option) => optionKey(option.value) === selected)) {
+      opts.push({ label: 'Unavailable source', value })
+    }
     return row(
       <div className="relative w-full">
         <select
           id={id}
           disabled={!!field.unavailable}
-          value={String(value ?? '')}
-          onChange={(e) => onChange(e.target.value)}
+          value={selected}
+          onChange={(e) => {
+            const choice = opts.find((option) => optionKey(option.value) === e.target.value)
+            onChange(field.type === 'source' && choice ? choice.value : e.target.value)
+          }}
           aria-describedby={helpId}
           className={cn(CONTROL, 'w-full appearance-none pr-7')}
         >
           {opts.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={optionKey(o.value)} value={optionKey(o.value)}>
               {o.label}
             </option>
           ))}

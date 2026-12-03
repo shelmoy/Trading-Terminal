@@ -18,6 +18,7 @@ import type {
   ChartObjectSnapshot,
   IndicatorBarSource,
   IndicatorInputCondition,
+  IndicatorStudySource,
   IndicatorState,
   LinkGroup,
   SeriesMarker,
@@ -5074,8 +5075,11 @@ export class TradingTerminal {
     if (!this.chart || !this.cb.onIndicatorSettings) return
     const inst = this.chart.indicators().find((i) => i.id === instanceId)
     if (!inst) return
+    const chart = this.chart
     const { registeredIndicators, indicatorStyleInputs } = await import('openalgo-charts')
-    const descriptor = registeredIndicators().find((d) => d.id === inst.indicatorId)
+    if (chart !== this.chart) return
+    const descriptors = registeredIndicators()
+    const descriptor = descriptors.find((d) => d.id === inst.indicatorId)
     if (!descriptor) return
     // Value inputs and generated style inputs stay separate so the form can tab
     // them the way a charting package does; one component covers every
@@ -5085,9 +5089,48 @@ export class TradingTerminal {
       name: inst.name,
       ...(this.transformed() ? { barSource: inst.barSource() } : {}),
       values: { ...inst.settings() },
-      inputs: descriptor.inputs
-        .map(toField)
-        .map((f) => this.fillIntervalOptions(f, inst.settings(), !isScriptInstance(instanceId))),
+      inputs: descriptor.inputs.map((input) => {
+        const field = toField(input)
+        if (input.type !== 'source' || !input.allowStudyOutputs) {
+          return this.fillIntervalOptions(field, inst.settings(), !isScriptInstance(instanceId))
+        }
+
+        const studies = chart.indicators()
+        const excluded = new Set([instanceId])
+        // Exclude the consumer and anything that already depends on it.
+        for (let previousSize = 0; previousSize !== excluded.size; ) {
+          previousSize = excluded.size
+          for (const study of studies) {
+            if (Object.values(study.settings()).some((setting) => {
+              const reference = setting as Partial<IndicatorStudySource> | null
+              return reference?.kind === 'indicator' && excluded.has(reference.instanceId ?? '')
+            })) excluded.add(study.id)
+          }
+        }
+        const options: NonNullable<IndicatorField['options']> = [
+          { label: 'Open', value: 'open' },
+          { label: 'High', value: 'high' },
+          { label: 'Low', value: 'low' },
+          { label: 'Close', value: 'close' },
+          { label: 'HL2', value: 'hl2' },
+          { label: 'HLC3', value: 'hlc3' },
+          { label: 'OHLC4', value: 'ohlc4' },
+        ]
+        for (const study of studies) {
+          if (excluded.has(study.id)) continue
+          const plots = descriptors.find((item) => item.id === study.indicatorId)?.plots ?? []
+          const namesakes = studies.filter((item) => item.name === study.name)
+          const label = namesakes.length > 1
+            ? `${study.name} (${namesakes.indexOf(study) + 1})`
+            : study.name
+          for (const plot of plots) {
+            if (plot.ohlc) continue
+            const value: IndicatorStudySource = { kind: 'indicator', instanceId: study.id, plotKey: plot.key }
+            options.push({ label: `${label}: ${plot.title ?? plot.key}`, value })
+          }
+        }
+        return { ...field, options }
+      }),
       styleInputs: indicatorStyleInputs(descriptor).map(toField),
     })
   }

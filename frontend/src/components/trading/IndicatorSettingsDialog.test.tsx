@@ -300,3 +300,24 @@ describe('picking an input on the chart', () => {
     expect(screen.getByLabelText('At')).toHaveValue('')
   })
 })
+
+it('retains an indicator plot as a structured Trend Source setting', async () => {
+  const gaussian = { kind: 'indicator', instanceId: 'gaussian-2', plotKey: 'trendLine' }
+  const linreg = { kind: 'indicator', instanceId: 'linreg-1', plotKey: 'signal' }
+  const { onApply } = mount(request('rms', [{
+    key: 'src',
+    type: 'source',
+    label: 'Trend Source',
+    options: [
+      { label: 'HL2', value: 'hl2' },
+      { label: 'Gaussian: Trend', value: gaussian },
+      { label: 'LinReg: Signal', value: linreg },
+    ],
+  }], { src: { ...gaussian } }))
+  const select = screen.getByLabelText<HTMLSelectElement>('Trend Source')
+  expect(select.selectedOptions[0].textContent).toBe('Gaussian: Trend')
+  await userEvent.selectOptions(select, screen.getByRole('option', { name: 'LinReg: Signal' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ok' }))
+  expect(onApply).toHaveBeenCalledWith('rms', { src: linreg })
+  cleanup()
+})
