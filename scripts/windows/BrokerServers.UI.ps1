@@ -23,94 +23,159 @@ public static class TradingGlassWindow {
 [xml]$markup = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Trading Servers" Width="720" Height="640" MinWidth="540" MinHeight="560" WindowStartupLocation="CenterScreen"
-        WindowStyle="SingleBorderWindow" ResizeMode="CanResize" Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource PrimaryBrush}" Opacity="1" FontFamily="Segoe UI" FontSize="14">
+        Title="Trading Servers" Width="646" Height="510" MinWidth="510" MinHeight="465"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
+        Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource PrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <Window.Resources>
-    <SolidColorBrush x:Key="WindowBrush" Color="#F6F6F7"/>
-    <SolidColorBrush x:Key="PrimaryBrush" Color="#18181B"/>
-    <SolidColorBrush x:Key="SecondaryBrush" Color="#48484F"/>
-    <SolidColorBrush x:Key="MutedBrush" Color="#62626B"/>
-    <SolidColorBrush x:Key="CardBrush" Color="#EFFFFFFF"/>
-    <SolidColorBrush x:Key="EdgeBrush" Color="#FFFFFFFF"/>
-    <SolidColorBrush x:Key="ButtonBrush" Color="#EFFFFFFF"/>
-    <SolidColorBrush x:Key="DangerBrush" Color="#BA445A"/>
-    <SolidColorBrush x:Key="RestartBrush" Color="#8A5300"/>
-    <SolidColorBrush x:Key="KotakBrush" Color="#944809"/>
-    <SolidColorBrush x:Key="FyersBrush" Color="#0D6C6C"/>
-    <SolidColorBrush x:Key="ActivityBrush" Color="#CCFFFFFF"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="#2374E8"/>
-    <SolidColorBrush x:Key="AccentTextBrush" Color="White"/>
-    <SolidColorBrush x:Key="ReadyBrush" Color="#168269"/>
-    <SolidColorBrush x:Key="WarningBrush" Color="#AD6C19"/>
-    <LinearGradientBrush x:Key="BackdropBrush" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#F4FAFF"/><GradientStop Color="#E0F4F5" Offset="1"/></LinearGradientBrush>
-    <LinearGradientBrush x:Key="StartBrush" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#3C9AF6"/><GradientStop Color="#2263DC" Offset="1"/></LinearGradientBrush>
     <Style TargetType="Button">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
-      <Setter Property="Background" Value="{DynamicResource ButtonBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource EdgeBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="18,13"/>
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border x:Name="Surface" CornerRadius="14" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
-        </Border>
-        <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.78"/></Trigger>
-          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.58"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.4"/></Trigger>
-        </ControlTemplate.Triggers>
-      </ControlTemplate></Setter.Value></Setter>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+      <Setter Property="Background" Value="{DynamicResource ButtonBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource EdgeBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="MinHeight" Value="43"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" CornerRadius="15" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+              <Border x:Name="Interaction" CornerRadius="14" BorderThickness="2" Background="Transparent">
+                <Grid>
+                  <Border CornerRadius="12" Background="{DynamicResource ButtonSheen}" IsHitTestVisible="False"/>
+                  <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                </Grid>
+              </Border>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Interaction" Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Interaction" Property="Background" Value="{DynamicResource PressedBrush}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Interaction" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.48"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="CheckBox">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
-        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Border x:Name="Toggle" Width="21" Height="21" CornerRadius="7" BorderBrush="{DynamicResource MutedBrush}" BorderThickness="1" Background="{DynamicResource CardBrush}"/>
-          <Path x:Name="Tick" Data="M 1,5 L 5,9 L 12,1" Stroke="{DynamicResource AccentTextBrush}" StrokeThickness="2" Width="12" Height="10" Visibility="Collapsed"/>
-          <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0"/>
-        </Grid>
-        <ControlTemplate.Triggers>
-          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Toggle" Property="Background" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Toggle" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
-        </ControlTemplate.Triggers>
-      </ControlTemplate></Setter.Value></Setter>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border x:Name="HitArea" Padding="6" CornerRadius="7" Background="Transparent" BorderThickness="1">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Border x:Name="Toggle" Width="18" Height="18" CornerRadius="5"
+                        BorderBrush="{DynamicResource MutedBrush}" BorderThickness="1" HorizontalAlignment="Left"/>
+                <Path x:Name="Tick" Data="M 1,5 L 4,8 L 10,2" Stroke="{DynamicResource AccentTextBrush}"
+                      StrokeThickness="1.8" Width="11" Height="10" Margin="4,0,0,0"
+                      HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
+                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Toggle" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter TargetName="Toggle" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HitArea" Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="HitArea" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.48"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
   </Window.Resources>
-  <Border CornerRadius="0" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" Background="{DynamicResource BackdropBrush}">
-    <Grid Margin="28,18,28,24">
-      <Grid.RowDefinitions><RowDefinition Height="26"/><RowDefinition Height="86"/><RowDefinition Height="180"/><RowDefinition Height="76"/><RowDefinition Height="*"/><RowDefinition Height="28"/></Grid.RowDefinitions>
-      <TextBlock Text="TRADING WORKSPACE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
-      <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="68"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Image x:Name="AppIcon" Width="52" Height="52" VerticalAlignment="Top"/>
-        <StackPanel Grid.Column="1"><TextBlock Text="Trading Servers" FontSize="29" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}"/>
-          <TextBlock Text="Two brokers. One calm workspace." Margin="1,6,0,0" Foreground="{DynamicResource SecondaryBrush}" FontSize="14"/></StackPanel>
+  <Grid Background="{DynamicResource BackdropBrush}">
+    <Grid Margin="30,24,30,20">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <Grid Margin="1,0,0,24">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Image x:Name="AppIcon" Width="57" Height="57" Margin="0,0,14,0" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="Trading Servers" FontSize="31" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}"/>
+          <TextBlock Text="Select a broker to start or manage its server." Margin="1,4,0,0" Foreground="{DynamicResource SecondaryBrush}"/>
+        </StackPanel>
       </Grid>
-      <StackPanel Grid.Row="2">
-        <Border CornerRadius="17" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" Padding="18,15" Margin="0,0,0,12">
-          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="160"/></Grid.ColumnDefinitions>
-            <CheckBox x:Name="KotakCheck" IsChecked="True"><StackPanel><TextBlock Text="Kotak Neo" Foreground="{DynamicResource KotakBrush}" FontWeight="SemiBold" FontSize="16"/><TextBlock Text="127.0.0.1:5000" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,3,0,0"/></StackPanel></CheckBox>
-            <TextBlock x:Name="KotakStatus" Grid.Column="1" Text="Checking…" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryBrush}"/>
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="13"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border CornerRadius="20" Background="{DynamicResource KotakGlass}" BorderBrush="{DynamicResource GlassRim}" BorderThickness="1" Padding="14,11,14,12">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <CheckBox x:Name="KotakCheck" AutomationProperties.Name="Kotak Neo" IsChecked="True">
+              <StackPanel>
+                <TextBlock Text="Kotak Neo" Foreground="{DynamicResource KotakNameBrush}" FontWeight="SemiBold" FontSize="17"/>
+                <TextBlock Text="127.0.0.1:5000" Margin="0,3,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+              </StackPanel>
+            </CheckBox>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="12,9,0,1">
+              <Ellipse Width="7" Height="7" Margin="0,0,8,0" Fill="{Binding Foreground, ElementName=KotakStatus}"/>
+              <TextBlock x:Name="KotakStatus" Text="Checking&#x2026;" Foreground="{DynamicResource MutedBrush}" FontWeight="SemiBold"/>
+            </StackPanel>
           </Grid>
         </Border>
-        <Border CornerRadius="17" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" Padding="18,15">
-          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="160"/></Grid.ColumnDefinitions>
-            <CheckBox x:Name="FyersCheck" IsChecked="True"><StackPanel><TextBlock Text="FYERS" Foreground="{DynamicResource FyersBrush}" FontWeight="SemiBold" FontSize="16"/><TextBlock Text="127.0.0.1:5001" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,3,0,0"/></StackPanel></CheckBox>
-            <TextBlock x:Name="FyersStatus" Grid.Column="1" Text="Checking…" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryBrush}"/>
+        <Border Grid.Column="2" CornerRadius="20" Background="{DynamicResource FyersGlass}" BorderBrush="{DynamicResource GlassRim}" BorderThickness="1" Padding="14,11,14,12">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <CheckBox x:Name="FyersCheck" AutomationProperties.Name="FYERS" IsChecked="True">
+              <StackPanel>
+                <TextBlock Text="FYERS" Foreground="{DynamicResource FyersNameBrush}" FontWeight="SemiBold" FontSize="17"/>
+                <TextBlock Text="127.0.0.1:5001" Margin="0,3,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+              </StackPanel>
+            </CheckBox>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="12,9,0,1">
+              <Ellipse Width="7" Height="7" Margin="0,0,8,0" Fill="{Binding Foreground, ElementName=FyersStatus}"/>
+              <TextBlock x:Name="FyersStatus" Text="Checking&#x2026;" Foreground="{DynamicResource MutedBrush}" FontWeight="SemiBold"/>
+            </StackPanel>
           </Grid>
         </Border>
-      </StackPanel>
-      <UniformGrid Grid.Row="3" Columns="3" VerticalAlignment="Center">
-        <Button x:Name="StartButton" Tag="Start" Margin="0,0,8,0" Foreground="{DynamicResource AccentTextBrush}" BorderBrush="{DynamicResource AccentBrush}" Background="{DynamicResource StartBrush}"><TextBlock Text="▶   Start" FontWeight="SemiBold"/></Button>
-        <Button x:Name="StopButton" Tag="Stop" Margin="4,0,4,0" Foreground="{DynamicResource DangerBrush}"><TextBlock Text="■   Stop" FontWeight="SemiBold"/></Button>
-        <Button x:Name="RestartButton" Tag="Restart" Margin="8,0,0,0" Foreground="{DynamicResource RestartBrush}"><TextBlock Text="↻   Restart" FontWeight="SemiBold"/></Button>
+      </Grid>
+      <UniformGrid Grid.Row="2" Columns="3" Margin="0,15,0,22">
+        <Button x:Name="StartButton" Tag="Start" AutomationProperties.Name="Start" Margin="0,0,6,0"
+                Background="{DynamicResource ActionGlass}" BorderBrush="{DynamicResource StartRimBrush}" Foreground="{DynamicResource ActionTextBrush}">
+          <StackPanel Orientation="Horizontal">
+            <Path Data="M 1,0 L 11,6 L 1,12 Z" Fill="{DynamicResource ActionTextBrush}" Width="11" Height="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <AccessText Text="_Start"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="StopButton" Tag="Stop" AutomationProperties.Name="Stop" Margin="3,0"
+                Background="{DynamicResource StopGlass}" BorderBrush="{DynamicResource StopRimBrush}" Foreground="{DynamicResource ActionTextBrush}">
+          <StackPanel Orientation="Horizontal">
+            <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource ActionTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <AccessText Text="Sto_p"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="RestartButton" Tag="Restart" AutomationProperties.Name="Restart" Margin="6,0,0,0"
+                Background="{DynamicResource RestartGlass}" BorderBrush="{DynamicResource RestartRimBrush}" Foreground="{DynamicResource ActionTextBrush}">
+          <StackPanel Orientation="Horizontal">
+            <Path Data="M 11,5 A 5,5 0 1 0 11,9 M 11,1 L 11,5.5 L 6.5,5.5" Stroke="{DynamicResource ActionTextBrush}"
+                  StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <AccessText Text="_Restart"/>
+          </StackPanel>
+        </Button>
       </UniformGrid>
-      <Border Grid.Row="4" CornerRadius="15" Background="{DynamicResource ActivityBrush}" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" Padding="16,12" Margin="0,3,0,12">
-        <Grid><Grid.RowDefinitions><RowDefinition Height="25"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-          <TextBlock Text="ACTIVITY" FontWeight="SemiBold" FontSize="10" Foreground="{DynamicResource MutedBrush}"/>
-          <TextBox x:Name="Activity" Grid.Row="1" Text="Select your brokers, then Start. Both pages open as tabs in Chrome." IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource SecondaryBrush}" FontSize="12"/>
-        </Grid>
-      </Border>
-      <TextBlock Grid.Row="5" Text="Closing this window keeps your broker servers running." Foreground="{DynamicResource MutedBrush}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
+      <Grid Grid.Row="3">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <TextBlock Text="Activity" Margin="3,0,0,8" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}"/>
+        <Border Grid.Row="1" CornerRadius="14" Background="{DynamicResource ActivityBrush}" BorderBrush="{DynamicResource GlassRim}" BorderThickness="1">
+          <TextBox x:Name="Activity" AutomationProperties.Name="Activity log"
+                   Text="Start opens the selected brokers in Chrome." IsReadOnly="True" TextWrapping="Wrap"
+                   VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0" Padding="13,9"
+                   Foreground="{DynamicResource SecondaryBrush}" FontSize="12"/>
+        </Border>
+      </Grid>
+      <TextBlock Grid.Row="4" Margin="3,11,0,0" Text="Closing this window keeps the servers running."
+                 Foreground="{DynamicResource MutedBrush}" FontSize="11.5"/>
     </Grid>
-  </Border>
+  </Grid>
 </Window>
 '@
 $reader = New-Object Xml.XmlNodeReader $markup
@@ -120,7 +185,7 @@ $checks = @{ Kotak = $window.FindName('KotakCheck'); Fyers = $window.FindName('F
 $labels = @{ Kotak = $window.FindName('KotakStatus'); Fyers = $window.FindName('FyersStatus') }
 $buttons = @('StartButton', 'StopButton', 'RestartButton') | ForEach-Object { $window.FindName($_) }
 $log = $window.FindName('Activity')
-$iconPath = Join-Path $PSScriptRoot 'TradingServers-Glass.ico'
+$iconPath = Join-Path $PSScriptRoot 'TradingServers-Prism.ico'
 if (Test-Path -LiteralPath $iconPath) {
     # Load the pixels eagerly, so an open controller never locks its installed icon.
     $iconStream = [IO.File]::OpenRead($iconPath)
@@ -145,35 +210,53 @@ function Set-ControllerTheme([string]$Mode, [switch]$Force) {
     $themeState.Mode = $Mode
     if ($Mode -eq 'Dark') {
         $palette = @{
-            WindowBrush = '#0B0B0C'; PrimaryBrush = '#F4F4F5'; SecondaryBrush = '#C4C4C8'; MutedBrush = '#A1A1AA'
-            CardBrush = '#ED1B1B1E'; EdgeBrush = '#353537'; ButtonBrush = '#252527'; DangerBrush = '#FDA4AF'
-            ActivityBrush = '#ED121214'; AccentBrush = '#559BFF'; AccentTextBrush = '#FFFFFF'
-            RestartBrush = '#FCD34D'; KotakBrush = '#FDBA74'; FyersBrush = '#5EEAD4'
-            ReadyBrush = '#6EE7B7'; WarningBrush = '#FBBF24'
-            GradientStart = '#111112'; GradientEnd = '#080809'; StartTop = '#2563EB'; StartBottom = '#1D4ED8'
+            WindowBrush = '#191B1F'; PrimaryBrush = '#F5F6F8'; SecondaryBrush = '#D3D6DB'; MutedBrush = '#AAAFB8'
+            EdgeBrush = '#656971'; ButtonBrush = '#303339'; ActivityBrush = '#1B1D21'
+            AccentBrush = '#7CCBFF'; AccentTextBrush = '#081728'; FocusBrush = '#F8FBFF'
+            HoverBrush = '#200D1728'; PressedBrush = '#400D1728'; ReadyBrush = '#8BDEC4'; WarningBrush = '#F8CE90'
+            GradientStart = '#303238'; GradientEnd = '#17191D'
+            KotakTop = '#4B3A32'; KotakBottom = '#292729'; KotakNameBrush = '#FFB37F'
+            FyersTop = '#33455D'; FyersBottom = '#262B34'; FyersNameBrush = '#A3C9FF'
+            RimTop = '#8A8E97'; RimBottom = '#494C53'
+            ActionTop = '#58F5AE'; ActionBottom = '#14CF87'; StopTop = '#FF8391'; StopBottom = '#FF4865'
+            RestartTop = '#FFE97B'; RestartBottom = '#FFC136'; ActionTextBrush = '#102032'
+            StartRimBrush = '#A8FFDA'; StopRimBrush = '#FFC0CA'; RestartRimBrush = '#FFF3AF'; Sheen = '#41FFFFFF'
         }
     } elseif ($Mode -eq 'HighContrast') {
         $palette = @{
             WindowBrush = [Windows.SystemColors]::WindowColor; PrimaryBrush = [Windows.SystemColors]::WindowTextColor
             SecondaryBrush = [Windows.SystemColors]::WindowTextColor; MutedBrush = [Windows.SystemColors]::WindowTextColor
-            CardBrush = [Windows.SystemColors]::WindowColor; EdgeBrush = [Windows.SystemColors]::WindowTextColor
-            ButtonBrush = [Windows.SystemColors]::ControlColor; DangerBrush = [Windows.SystemColors]::ControlTextColor
-            RestartBrush = [Windows.SystemColors]::ControlTextColor; KotakBrush = [Windows.SystemColors]::WindowTextColor
-            FyersBrush = [Windows.SystemColors]::WindowTextColor
-            ActivityBrush = [Windows.SystemColors]::WindowColor; AccentBrush = [Windows.SystemColors]::HighlightColor
-            AccentTextBrush = [Windows.SystemColors]::HighlightTextColor; ReadyBrush = [Windows.SystemColors]::WindowTextColor
-            WarningBrush = [Windows.SystemColors]::WindowTextColor; GradientStart = [Windows.SystemColors]::WindowColor
-            GradientEnd = [Windows.SystemColors]::WindowColor; StartTop = [Windows.SystemColors]::HighlightColor
-            StartBottom = [Windows.SystemColors]::HighlightColor
+            EdgeBrush = [Windows.SystemColors]::WindowTextColor
+            ButtonBrush = [Windows.SystemColors]::ControlColor; ActivityBrush = [Windows.SystemColors]::WindowColor
+            AccentBrush = [Windows.SystemColors]::HighlightColor; AccentTextBrush = [Windows.SystemColors]::HighlightTextColor
+            FocusBrush = [Windows.SystemColors]::WindowTextColor; HoverBrush = '#00000000'; PressedBrush = '#00000000'
+            ReadyBrush = [Windows.SystemColors]::WindowTextColor; WarningBrush = [Windows.SystemColors]::WindowTextColor
+            GradientStart = [Windows.SystemColors]::WindowColor; GradientEnd = [Windows.SystemColors]::WindowColor
+            Sheen = '#00000000'
+            KotakTop = [Windows.SystemColors]::WindowColor; KotakBottom = [Windows.SystemColors]::WindowColor
+            FyersTop = [Windows.SystemColors]::WindowColor; FyersBottom = [Windows.SystemColors]::WindowColor
+            KotakNameBrush = [Windows.SystemColors]::WindowTextColor; FyersNameBrush = [Windows.SystemColors]::WindowTextColor
+            RimTop = [Windows.SystemColors]::WindowTextColor; RimBottom = [Windows.SystemColors]::WindowTextColor
+            ActionTop = [Windows.SystemColors]::HighlightColor; ActionBottom = [Windows.SystemColors]::HighlightColor
+            StopTop = [Windows.SystemColors]::HighlightColor; StopBottom = [Windows.SystemColors]::HighlightColor
+            RestartTop = [Windows.SystemColors]::HighlightColor; RestartBottom = [Windows.SystemColors]::HighlightColor
+            ActionTextBrush = [Windows.SystemColors]::HighlightTextColor
+            StartRimBrush = [Windows.SystemColors]::WindowTextColor; StopRimBrush = [Windows.SystemColors]::WindowTextColor
+            RestartRimBrush = [Windows.SystemColors]::WindowTextColor
         }
     } else {
         $palette = @{
-            WindowBrush = '#F6F6F7'; PrimaryBrush = '#18181B'; SecondaryBrush = '#48484F'; MutedBrush = '#62626B'
-            CardBrush = '#F2FFFFFF'; EdgeBrush = '#DADADD'; ButtonBrush = '#FAFAFB'; DangerBrush = '#B4233B'
-            ActivityBrush = '#E6FFFFFF'; AccentBrush = '#2563EB'; AccentTextBrush = '#FFFFFF'
-            RestartBrush = '#8A5300'; KotakBrush = '#944809'; FyersBrush = '#0D6C6C'
-            ReadyBrush = '#11694F'; WarningBrush = '#8A5300'
-            GradientStart = '#FAFAFB'; GradientEnd = '#EFEFF1'; StartTop = '#2563EB'; StartBottom = '#1D4ED8'
+            WindowBrush = '#F0F1F3'; PrimaryBrush = '#1F2329'; SecondaryBrush = '#444952'; MutedBrush = '#555C67'
+            EdgeBrush = '#A5A9B2'; ButtonBrush = '#F5F6F8'; ActivityBrush = '#F7F8FA'
+            AccentBrush = '#254F9B'; AccentTextBrush = '#FFFFFF'; FocusBrush = '#688FE1'
+            HoverBrush = '#20172540'; PressedBrush = '#35172540'; ReadyBrush = '#176854'; WarningBrush = '#885115'
+            GradientStart = '#F6F7F8'; GradientEnd = '#E5E7EB'
+            KotakTop = '#FFF3EB'; KotakBottom = '#FCF7F3'; KotakNameBrush = '#973C14'
+            FyersTop = '#ECF4FF'; FyersBottom = '#F4F7FC'; FyersNameBrush = '#194D9A'
+            RimTop = '#FFFFFF'; RimBottom = '#A7ABB4'
+            ActionTop = '#58F5AE'; ActionBottom = '#14CF87'; StopTop = '#FF8391'; StopBottom = '#FF4865'
+            RestartTop = '#FFE97B'; RestartBottom = '#FFC136'; ActionTextBrush = '#102032'
+            StartRimBrush = '#A8FFDA'; StopRimBrush = '#FFC0CA'; RestartRimBrush = '#FFF3AF'; Sheen = '#41FFFFFF'
         }
     }
     foreach ($key in @($palette.Keys | Where-Object { $_ -like '*Brush' })) {
@@ -182,13 +265,27 @@ function Set-ControllerTheme([string]$Mode, [switch]$Force) {
         $brush.Freeze()
         $window.Resources[$key] = $brush.PSObject.BaseObject
     }
-    foreach ($gradient in @(@('BackdropBrush', 'GradientStart', 'GradientEnd'), @('StartBrush', 'StartTop', 'StartBottom'))) {
+    $vertical = New-Object Windows.Point(0.15, 1)
+    $sheenEnd = New-Object Windows.Point(0.45, 0.8)
+    foreach ($surface in @(
+        @('BackdropBrush','GradientStart','GradientEnd'),
+        @('KotakGlass','KotakTop','KotakBottom'),
+        @('FyersGlass','FyersTop','FyersBottom'),
+        @('GlassRim','RimTop','RimBottom'),
+        @('ActionGlass','ActionTop','ActionBottom'),
+        @('StopGlass','StopTop','StopBottom'),
+        @('RestartGlass','RestartTop','RestartBottom'),
+        @('ButtonSheen','Sheen',$null)
+    )) {
         $brush = New-Object Windows.Media.LinearGradientBrush
-        $brush.StartPoint = New-Object Windows.Point(0, 0); $brush.EndPoint = New-Object Windows.Point(1, 1)
-        $brush.GradientStops.Add((New-Object Windows.Media.GradientStop([Windows.Media.ColorConverter]::ConvertFromString([string]$palette[$gradient[1]]), 0)))
-        $brush.GradientStops.Add((New-Object Windows.Media.GradientStop([Windows.Media.ColorConverter]::ConvertFromString([string]$palette[$gradient[2]]), 1)))
+        $brush.StartPoint = New-Object Windows.Point(0, 0)
+        $brush.EndPoint = if ($surface[0] -eq 'ButtonSheen') { $sheenEnd } else { $vertical }
+        $top = [Windows.Media.ColorConverter]::ConvertFromString([string]$palette[$surface[1]])
+        $bottom = if ($surface[2]) { [Windows.Media.ColorConverter]::ConvertFromString([string]$palette[$surface[2]]) } else { [Windows.Media.Colors]::Transparent }
+        $brush.GradientStops.Add((New-Object Windows.Media.GradientStop($top, 0)))
+        $brush.GradientStops.Add((New-Object Windows.Media.GradientStop($bottom, 1)))
         $brush.Freeze()
-        $window.Resources[$gradient[0]] = $brush.PSObject.BaseObject
+        $window.Resources[$surface[0]] = $brush.PSObject.BaseObject
     }
     $handle = (New-Object Windows.Interop.WindowInteropHelper $window).Handle
     if ($handle -ne [IntPtr]::Zero) {
@@ -205,8 +302,7 @@ $window.Add_SourceInitialized({
 })
 $runtime = @{ NextTheme = [datetime]::MinValue; Operation = $null; Status = $null; NextStatus = [datetime]::MinValue; Output = $null; ErrorLog = $null }
 $statusPath = Join-Path $StateRoot 'ui-status.json'
-$engine = Join-Path $PSHOME 'powershell.exe'
-if (-not (Test-Path -LiteralPath $engine)) { $engine = Join-Path $PSHOME 'pwsh.exe' }
+$engine = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
 # This file is dot-sourced from the controller; use the controller for child actions.
 $commonArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -PrimaryRoot "{1}" -FyersRoot "{2}" -StateRoot "{3}" -StatusFile "{4}"' -f (Join-Path $PSScriptRoot 'BrokerServers.ps1'), $PrimaryRoot, $FyersRoot, $StateRoot, $statusPath
 foreach ($button in $buttons) {
@@ -241,7 +337,7 @@ $timer.Add_Tick({
         if ($runtime.Operation.HasExited) {
             if (Test-Path -LiteralPath $runtime.ErrorLog) {
                 $errorText = Get-Content -LiteralPath $runtime.ErrorLog -Encoding UTF8 -Raw
-                if ($errorText) { $log.AppendText("`r`n$errorText") }
+                if ($errorText) { $log.AppendText("`r`n$errorText"); $log.ScrollToEnd() }
             }
             $runtime.Operation.Dispose(); $runtime.Operation = $null; $runtime.NextStatus = [datetime]::MinValue
             foreach ($control in $buttons) { $control.IsEnabled = $true }

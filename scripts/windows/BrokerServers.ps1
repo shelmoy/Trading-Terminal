@@ -276,7 +276,11 @@ public static class TradingControllerWindow {
                 $existingPid = if (Test-Path -LiteralPath $uiPidPath) { (Get-Content -LiteralPath $uiPidPath -Raw).Trim() } else { '' }
                 if ($existingPid -match '^\d+$') {
                     $existing = Get-CimInstance Win32_Process -Filter "ProcessId=$existingPid" -ErrorAction SilentlyContinue
-                    if ($existing -and $existing.CommandLine -like ('*-File "' + $PSCommandPath + '"*')) {
+                    $nativeLauncher = $existing.ExecutablePath -and
+                        [IO.Path]::GetDirectoryName($existing.ExecutablePath) -eq $PSScriptRoot -and
+                        [IO.Path]::GetFileName($existing.ExecutablePath) -match '^TradingServers(?:-[A-F0-9]{12})?\.exe$'
+                    $scriptLauncher = $existing.CommandLine -like ('*-File "' + $PSCommandPath + '"*')
+                    if ($existing -and ($nativeLauncher -or $scriptLauncher)) {
                         $existingProcess = Get-Process -Id ([int]$existingPid) -ErrorAction SilentlyContinue
                         if ($existingProcess -and $existingProcess.MainWindowHandle -ne [IntPtr]::Zero) {
                             $showCommand = if ([TradingControllerWindow]::IsIconic($existingProcess.MainWindowHandle)) { 9 } else { 5 }

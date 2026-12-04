@@ -1,59 +1,57 @@
 using System;
-using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
-using System.Text;
+using System.Management.Automation;
+using System.Management.Automation.Runspaces;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 
-// Windows GUI subsystem launcher: no console, embedded icon, persistent startup logs.
 internal static class TradingServersLauncher
 {
-    private static readonly object LogLock = new object();
-
-    private static string Quote(string value)
-    {
-        if (value.IndexOf('"') >= 0) throw new ArgumentException("Invalid quote in launcher path.");
-        return "\"" + value.TrimEnd('\\') + "\"";
-    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 
     [STAThread]
     private static int Main(string[] args)
     {
         string root = AppDomain.CurrentDomain.BaseDirectory;
-        string logPath = Path.Combine(root, "launcher.log");
         try
         {
-            var command = new StringBuilder("-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File ");
-            command.Append(Quote(Path.Combine(root, "BrokerServers.ps1")));
+            Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID("OpenAlgo.TradingServers"));
+            var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < args.Length; i += 2)
             {
-                if (i + 1 >= args.Length || (args[i] != "-PrimaryRoot" && args[i] != "-FyersRoot" && args[i] != "-StateRoot"))
+                string name = args[i];
+                if (i + 1 >= args.Length || (name != "-PrimaryRoot" && name != "-FyersRoot" && name != "-StateRoot"))
                     throw new ArgumentException("Invalid launcher arguments.");
-                command.Append(" ").Append(args[i]).Append(" ").Append(Quote(Path.GetFullPath(args[i + 1])));
+                parameters.Add(name.Substring(1), Path.GetFullPath(args[i + 1]));
             }
-            var start = new ProcessStartInfo {
-                FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-                Arguments = command.ToString(), WorkingDirectory = root,
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            };
-            using (var process = new Process { StartInfo = start })
+
+            using (var runspace = RunspaceFactory.CreateRunspace())
             {
-                DataReceivedEventHandler write = delegate(object sender, DataReceivedEventArgs line) {
-                    if (line.Data != null) lock (LogLock) File.AppendAllText(logPath, DateTime.Now.ToString("s") + " " + line.Data + Environment.NewLine);
-                };
-                process.OutputDataReceived += write;
-                process.ErrorDataReceived += write;
-                process.Start();
-                process.BeginOutputReadLine(); process.BeginErrorReadLine();
-                process.WaitForExit();
-                if (process.ExitCode != 0)
-                    throw new InvalidOperationException("The controller could not start. Details: " + logPath);
-                return 0;
+                runspace.ApartmentState = ApartmentState.STA;
+                runspace.ThreadOptions = PSThreadOptions.UseCurrentThread;
+                runspace.Open();
+                using (var controller = PowerShell.Create())
+                {
+                    controller.Runspace = runspace;
+                    controller.AddCommand(Path.Combine(root, "BrokerServers.ps1"));
+                    foreach (var parameter in parameters)
+                        controller.AddParameter(parameter.Key, parameter.Value);
+                    controller.Invoke();
+                    if (controller.HadErrors)
+                        throw new InvalidOperationException(controller.Streams.Error[0].ToString());
+                }
             }
+
+            return 0;
         }
         catch (Exception error)
         {
-            try { File.AppendAllText(logPath, DateTime.Now.ToString("s") + " " + error + Environment.NewLine); } catch { }
+            try { File.AppendAllText(Path.Combine(root, "launcher.log"), DateTime.Now.ToString("s") + " " + error + Environment.NewLine); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
             MessageBox.Show(error.Message, "Trading Servers", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }

@@ -1,95 +1,55 @@
-param([Parameter(Mandatory = $true)][string]$Path)
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing
-function New-RoundedPath([single]$X, [single]$Y, [single]$Width, [single]$Height, [single]$Radius) {
-    $shape = New-Object Drawing.Drawing2D.GraphicsPath
-    $diameter = $Radius * 2
-    $shape.AddArc($X, $Y, $diameter, $diameter, 180, 90)
-    $shape.AddArc(($X + $Width - $diameter), $Y, $diameter, $diameter, 270, 90)
-    $shape.AddArc(($X + $Width - $diameter), ($Y + $Height - $diameter), $diameter, $diameter, 0, 90)
-    $shape.AddArc($X, ($Y + $Height - $diameter), $diameter, $diameter, 90, 90)
-    $shape.CloseFigure()
-    return $shape
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Path)
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName PresentationFramework
+$xaml=@"
+<Viewbox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="256" Height="256">
+  <Grid Width="256" Height="256">
+    <Border Margin="12,13,12,9" CornerRadius="60" Background="#55234092"/>
+    <Border Margin="12,9,12,13" CornerRadius="58" BorderThickness="3">
+      <Border.BorderBrush><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#EDFFFFFF"/><GradientStop Color="#405E80D8" Offset="0.63"/><GradientStop Color="#AE93CBFF" Offset="1"/></LinearGradientBrush></Border.BorderBrush>
+      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0.85,1"><GradientStop Color="#C7F7FF"/><GradientStop Color="#66C0FF" Offset=".27"/><GradientStop Color="#5464E0" Offset=".65"/><GradientStop Color="#312B8E" Offset="1"/></LinearGradientBrush></Border.Background>
+      <Grid>
+        <Border CornerRadius="54" Margin="3"><Border.Background><RadialGradientBrush GradientOrigin="0,0" Center="0,0" RadiusX="1.05" RadiusY=".9"><GradientStop Color="#C9FFFFFF"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush></Border.Background></Border>
+        <Border Width="137" Height="125" CornerRadius="28" Margin="26,28,0,0" BorderBrush="#437BCEFF" BorderThickness="2" Background="#314A6DFD"/>
+        <Border Width="140" Height="125" CornerRadius="28" Margin="0,0,18,15" BorderThickness="3" BorderBrush="#B6F1FFFF">
+          <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#B6EFFFFF"/><GradientStop Color="#5D9FB3FD" Offset="1"/></LinearGradientBrush></Border.Background>
+          <Canvas Width="92" Height="59" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Path Data="M 3,49 L 31,27 L 53,34 L 88,7" Stroke="#263E81AE" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+            <Path Data="M 3,45 L 31,23 L 53,30 L 88,3" Stroke="White" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+          </Canvas>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</Viewbox>
+"@
+$icon=[Windows.Markup.XamlReader]::Parse($xaml)
+$images=@()
+foreach ($size in 16,20,24,32,40,48,64,128,256) {
+    $icon.Width=$size; $icon.Height=$size
+    $dimensions=New-Object Windows.Size $size,$size
+    $icon.Measure($dimensions)
+    $icon.Arrange((New-Object Windows.Rect $dimensions))
+    $icon.UpdateLayout()
+    $bitmap=New-Object Windows.Media.Imaging.RenderTargetBitmap $size,$size,96,96,([Windows.Media.PixelFormats]::Pbgra32)
+    $bitmap.Render($icon)
+    $encoder=New-Object Windows.Media.Imaging.PngBitmapEncoder
+    $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
+    $memory=New-Object IO.MemoryStream
+    $encoder.Save($memory)
+    $images+=,[pscustomobject]@{Size=$size;Bytes=$memory.ToArray()}
+    $memory.Dispose()
 }
-$frames = @()
-foreach ($size in @(16, 24, 32, 48, 64, 128, 256)) {
-    $bitmap = New-Object Drawing.Bitmap($size, $size)
-    $graphics = [Drawing.Graphics]::FromImage($bitmap)
-    $graphics.SmoothingMode = 'AntiAlias'
-    $graphics.Clear([Drawing.Color]::Transparent)
-    $graphics.ScaleTransform(($size / 256.0), ($size / 256.0))
-    $tile = New-RoundedPath 9 9 238 238 56
-    $shadow = New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(42, 37, 74, 133))
-    $shadowPath = New-RoundedPath 12 15 232 238 56
-    $graphics.FillPath($shadow, $shadowPath)
-    $rect = New-Object Drawing.Rectangle(9, 9, 238, 238)
-    $gradient = New-Object Drawing.Drawing2D.LinearGradientBrush($rect, [Drawing.ColorTranslator]::FromHtml('#B7F1FF'), [Drawing.ColorTranslator]::FromHtml('#316CE8'), 65.0)
-    $graphics.FillPath($gradient, $tile)
-    $rim = New-Object Drawing.Pen([Drawing.Color]::FromArgb(205, 255, 255, 255), 2)
-    $graphics.DrawPath($rim, $tile)
-    $glass = New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(213, 255, 255, 255))
-    $ink = New-Object Drawing.SolidBrush([Drawing.ColorTranslator]::FromHtml('#3374CB'))
-    $led = New-Object Drawing.SolidBrush([Drawing.ColorTranslator]::FromHtml('#15A98D'))
-    foreach ($top in @(65, 132)) {
-        $rack = New-RoundedPath 49 $top 158 52 16
-        $graphics.FillPath($glass, $rack)
-        $graphics.DrawPath($rim, $rack)
-        $graphics.FillRectangle($ink, 69, ($top + 23), 67, 5)
-        $graphics.FillEllipse($led, 166, ($top + 19), 14, 14)
-        $rack.Dispose()
-    }
-    $shine = New-Object Drawing.Drawing2D.LinearGradientBrush($rect, [Drawing.Color]::FromArgb(100, 255, 255, 255), [Drawing.Color]::FromArgb(0, 255, 255, 255), 90.0)
-    $graphics.SetClip($tile)
-    $graphics.FillEllipse($shine, -30, -100, 360, 230)
-    $memory = New-Object IO.MemoryStream
-    try {
-        if ($size -eq 256) {
-            $bitmap.Save($memory, [Drawing.Imaging.ImageFormat]::Png)
-        } else {
-            # Classic BGRA DIB + AND mask is compatible with Explorer's small-icon path.
-            $dib = New-Object IO.BinaryWriter($memory)
-            $maskStride = [int]([Math]::Ceiling($size / 32.0) * 4)
-            $dib.Write([uint32]40); $dib.Write([int32]$size); $dib.Write([int32]($size * 2))
-            $dib.Write([uint16]1); $dib.Write([uint16]32); $dib.Write([uint32]0)
-            $dib.Write([uint32]($size * $size * 4 + $maskStride * $size))
-            foreach ($unused in 1..4) { $dib.Write([uint32]0) }
-            for ($row = $size - 1; $row -ge 0; $row--) {
-                for ($column = 0; $column -lt $size; $column++) {
-                    $pixel = $bitmap.GetPixel($column, $row)
-                    $dib.Write([byte]$pixel.B); $dib.Write([byte]$pixel.G); $dib.Write([byte]$pixel.R); $dib.Write([byte]$pixel.A)
-                }
-            }
-            for ($row = $size - 1; $row -ge 0; $row--) {
-                $mask = New-Object byte[] $maskStride
-                for ($column = 0; $column -lt $size; $column++) {
-                    if ($bitmap.GetPixel($column, $row).A -eq 0) {
-                        $byteIndex = [int][Math]::Floor($column / 8.0)
-                        $mask[$byteIndex] = $mask[$byteIndex] -bor (128 -shr ($column % 8))
-                    }
-                }
-                $dib.Write([byte[]]$mask)
-            }
-            $dib.Flush()
-        }
-        $frames += ,@($size, $memory.ToArray())
-    }
-    finally {
-        $memory.Dispose(); $graphics.Dispose(); $bitmap.Dispose(); $tile.Dispose(); $shadowPath.Dispose()
-        $gradient.Dispose(); $shine.Dispose(); $shadow.Dispose(); $rim.Dispose(); $glass.Dispose(); $ink.Dispose(); $led.Dispose()
-    }
-}
-# Multi-resolution ICO with classic small frames and a PNG high-resolution frame.
-$stream = [IO.File]::Create($Path)
-$writer = New-Object IO.BinaryWriter($stream)
+$writer=New-Object IO.BinaryWriter ([IO.File]::Create($Path))
 try {
-    $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]$frames.Count)
-    $offset = 6 + 16 * $frames.Count
-    foreach ($frame in $frames) {
-        $dimension = if ($frame[0] -eq 256) { 0 } else { $frame[0] }
-        $writer.Write([byte]$dimension); $writer.Write([byte]$dimension)
-        $writer.Write([byte]0); $writer.Write([byte]0); $writer.Write([uint16]1); $writer.Write([uint16]32)
-        $writer.Write([uint32]$frame[1].Length); $writer.Write([uint32]$offset)
-        $offset += $frame[1].Length
+    $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]$images.Count)
+    $offset=6+16*$images.Count
+    foreach ($image in $images) {
+        $writer.Write([byte]($image.Size % 256)); $writer.Write([byte]($image.Size % 256))
+        $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]32)
+        $writer.Write([uint32]$image.Bytes.Length); $writer.Write([uint32]$offset)
+        $offset+=$image.Bytes.Length
     }
-    foreach ($frame in $frames) { $writer.Write([byte[]]$frame[1]) }
-} finally { $writer.Dispose(); $stream.Dispose() }
+    foreach ($image in $images) { $writer.Write([byte[]]$image.Bytes) }
+} finally { $writer.Dispose() }

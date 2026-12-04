@@ -43,37 +43,44 @@ foreach ($folder in $shortcutFolders) {
         }
     }
 }
-foreach ($name in @('BrokerServers.ps1', 'BrokerServers.UI.ps1', 'run_broker_instance.py', 'TradingServers.ico', 'TradingServers-Glass.ico')) {
-    $destination = Join-Path $InstallRoot $name
-    if (Test-Path -LiteralPath $destination) { Copy-Item -LiteralPath $destination -Destination (Join-Path $backupRoot ('previous-' + $name)) }
-}
-foreach ($name in @('BrokerServers.ps1', 'BrokerServers.UI.ps1', 'run_broker_instance.py')) {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $InstallRoot $name) -Force
-}
+# Build the icon and launcher before replacing installed controller files.
+$engine = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
+$stagedIcon = Join-Path $backupRoot 'TradingServers-Prism.ico'
+& $engine -NoProfile -STA -File (Join-Path $PSScriptRoot 'New-TradingServersIcon.ps1') -Path $stagedIcon
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stagedIcon)) { throw 'Could not generate the Trading Servers icon.' }
 
-# Multi-resolution glass icon, versioned to invalidate stale shell icon cache.
-& (Join-Path $PSScriptRoot 'New-TradingServersIcon.ps1') -Path (Join-Path $InstallRoot 'TradingServers-Glass.ico')
-
-# A Windows executable supplies both the shell icon and a console-free launch path.
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'Windows .NET Framework C# compiler was not found.' }
-$signatureText = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'TradingServersLauncher.cs')).Hash + (Get-FileHash -LiteralPath (Join-Path $InstallRoot 'TradingServers-Glass.ico')).Hash
+$automationAssembly = & $engine -NoProfile -NonInteractive -Command '[System.Management.Automation.PowerShell].Assembly.Location'
+if ($LASTEXITCODE -ne 0 -or -not $automationAssembly -or -not (Test-Path -LiteralPath $automationAssembly)) {
+    throw 'The Windows PowerShell hosting assembly was not found.'
+}
+$launcherSource = Join-Path $PSScriptRoot 'TradingServersLauncher.cs'
+$signatureText = (Get-FileHash -LiteralPath $launcherSource).Hash + (Get-FileHash -LiteralPath $stagedIcon).Hash
 $signatureHasher = [Security.Cryptography.SHA256]::Create()
 try { $launcherSignature = ([BitConverter]::ToString($signatureHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($signatureText)))).Replace('-', '').Substring(0, 12) }
 finally { $signatureHasher.Dispose() }
 $launcherPath = Join-Path $InstallRoot ('TradingServers-' + $launcherSignature + '.exe')
-$stagedLauncher = Join-Path $InstallRoot ('TradingServers-' + $stamp + '.exe')
 if (-not (Test-Path -LiteralPath $launcherPath)) {
-    & $compiler /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll "/win32icon:$(Join-Path $InstallRoot 'TradingServers-Glass.ico')" "/out:$stagedLauncher" (Join-Path $PSScriptRoot 'TradingServersLauncher.cs')
+    $stagedLauncher = Join-Path $backupRoot 'TradingServers.exe'
+    & $compiler /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll "/reference:$automationAssembly" "/win32icon:$stagedIcon" "/out:$stagedLauncher" $launcherSource
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile the desktop launcher.' }
-    # Both paths are direct files in the validated installation root, never directories.
     Move-Item -LiteralPath $stagedLauncher -Destination $launcherPath
 }
 
+$controllerFiles = @('BrokerServers.ps1', 'BrokerServers.UI.ps1', 'run_broker_instance.py')
+foreach ($name in ($controllerFiles + 'TradingServers-Prism.ico')) {
+    $destination = Join-Path $InstallRoot $name
+    if (Test-Path -LiteralPath $destination) { Copy-Item -LiteralPath $destination -Destination (Join-Path $backupRoot ('previous-' + $name)) }
+}
+foreach ($name in $controllerFiles) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $InstallRoot $name) -Force
+}
+Copy-Item -LiteralPath $stagedIcon -Destination (Join-Path $InstallRoot 'TradingServers-Prism.ico') -Force
+
 $desktop = [Environment]::GetFolderPath('Desktop')
 $linkPath = Join-Path $desktop 'Trading Servers.lnk'
-$engine = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $knownControllerRoots = @(
     $InstallRoot,
     (Join-Path $env:USERPROFILE 'TradingServers'),
