@@ -2,9 +2,9 @@
 param(
     [ValidateSet('Menu', 'Start', 'Stop', 'Restart', 'Status')][string]$Action = 'Menu',
     [ValidateSet('All', 'Kotak', 'Fyers')][string]$Broker = 'All',
-    [string]$PrimaryRoot = (Join-Path $env:USERPROFILE '.gemini\antigravity\scratch\openalgo'),
-    [string]$FyersRoot = 'C:\OpenAlgo-FYERS',
-    [string]$StateRoot = (Join-Path $env:USERPROFILE 'TradingServers'),
+    [string]$PrimaryRoot = 'C:\OpenAlgo\apps\Kotak',
+    [string]$FyersRoot = 'C:\OpenAlgo\apps\FYERS',
+    [string]$StateRoot = 'C:\OpenAlgo\tools\state',
     [string]$StatusFile,
     [switch]$NoBrowser
 )
@@ -37,6 +37,10 @@ function Read-EnvValue($Instance, [string]$Key) {
     return $result
 }
 
+function Get-BrowserBase($Instance) {
+    return "http://127.0.0.1:$($Instance.Port)"
+}
+
 function Get-ExpectedPython($Instance) {
     $paths = @((Join-Path $Instance.Root '.venv\Scripts\python.exe'))
     $cfg = Join-Path $Instance.Root '.venv\pyvenv.cfg'
@@ -53,7 +57,13 @@ function Get-ExpectedPython($Instance) {
 function Get-OwnedProcesses($Instance, [object[]]$Snapshot) {
     $app = Join-Path $Instance.Root 'app.py'
     $appArgument = '(?:"' + [regex]::Escape($app) + '"|' + [regex]::Escape($app) + ')'
-    $runnerPaths = @((Join-Path $PSScriptRoot 'run_broker_instance.py'), (Join-Path $StateRoot 'run_broker_instance.py')) | Select-Object -Unique
+    $runnerPaths = @(
+        $runner
+        (Join-Path $StateRoot 'run_broker_instance.py')
+        if ((Split-Path $StateRoot -Leaf) -eq 'state') {
+            Join-Path (Split-Path $StateRoot -Parent) 'run_broker_instance.py'
+        }
+    ) | Select-Object -Unique
     $runnerArguments = @($runnerPaths | ForEach-Object { '(?:"' + [regex]::Escape($_) + '"|' + [regex]::Escape($_) + ')' })
     $pythonPrefix = '(?i)^(?:"[^"]*python\.exe"|[^\s"]*python\.exe)\s+(?:(?:-u|-B|-E|-s)\s+|-X\s+[^\s"]+\s+)*'
     # The app must be the executed script, or the explicit app argument of our
@@ -79,8 +89,10 @@ function Get-OwnedProcesses($Instance, [object[]]$Snapshot) {
 }
 
 function Get-Listeners {
-    return @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object {
-        $_.LocalPort -in @(5000, 5001, 8765, 8766, 5555, 5556)
+    # Windows can expose incorrect/null State labels. Include every bound server
+    # endpoint conservatively; ownership checks and HTTP readiness stay mandatory.
+    return @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object {
+        $_.LocalPort -in @(5000, 5001, 8765, 8766, 5555, 5556) -and $_.RemotePort -eq 0
     })
 }
 
@@ -121,7 +133,7 @@ function Get-InstanceStatus($Instance, [object[]]$Snapshot, [object[]]$Listeners
     if ($foreign.Count) { $state = 'Port conflict' }
     elseif ($web.Count -and (Get-HttpReady $Instance)) { $state = 'Ready' }
     elseif ($owned.Count) { $state = 'Starting / unavailable' }
-    return [pscustomobject]@{ Name = $Instance.Name; State = $state; Port = $Instance.Port; Url = "http://127.0.0.1:$($Instance.Port)"; Pids = $ids }
+    return [pscustomobject]@{ Name = $Instance.Name; State = $state; Port = $Instance.Port; Url = (Get-BrowserBase $Instance); Pids = $ids }
 }
 
 function Save-Status {
@@ -188,20 +200,37 @@ function Stop-Instance($Instance) {
     # time so a recycled PID can never become a termination target.
     $ordered = @($owned | Sort-Object CreationDate -Descending)
     foreach ($original in $ordered) {
-        $current = Get-CimInstance Win32_Process -Filter "ProcessId = $($original.ProcessId)" -ErrorAction SilentlyContinue
-        if (-not $current) { continue }
-        if ($current.CreationDate -ne $original.CreationDate -or $current.ExecutablePath -ne $original.ExecutablePath) {
-            throw "$($Instance.Name): process identity changed; refusing to stop that PID."
+        $process = Get-Process -Id $original.ProcessId -ErrorAction SilentlyContinue
+        if (-not $process) { continue }
+        try {
+            # Hold a process handle across the identity check and termination.
+            try { $null = $process.Handle } catch {
+                if ($process.HasExited) { continue }
+                throw
+            }
+            $current = Get-CimInstance Win32_Process -Filter "ProcessId = $($original.ProcessId)"
+            if (-not $current -or $process.HasExited) { continue }
+            if ($current.CreationDate -ne $original.CreationDate -or $current.ExecutablePath -ne $original.ExecutablePath) {
+                continue
+            }
+            try { $process.Kill() } catch {
+                if (-not $process.HasExited) { throw }
+            }
+        } finally {
+            $process.Dispose()
         }
-        Stop-Process -Id $current.ProcessId -Force -ErrorAction Stop
     }
     $deadline = (Get-Date).AddSeconds(12)
     do {
         $remaining = @(Get-Listeners | Where-Object { $_.LocalPort -in @($Instance.Port, $Instance.WsPort, $Instance.ZmqPort) })
-        if (-not $remaining.Count) { Write-Note "$($Instance.Name): stopped."; return }
+        $remainingOwned = @(Get-OwnedProcesses $Instance @(Get-CimInstance Win32_Process))
+        if (-not $remaining.Count -and -not $remainingOwned.Count) {
+            Write-Note "$($Instance.Name): stopped."
+            return
+        }
         Start-Sleep -Milliseconds 250
     } while ((Get-Date) -lt $deadline)
-    throw "$($Instance.Name): a port is still occupied. No unrelated process was stopped."
+    throw "$($Instance.Name): a managed process or required port is still active."
 }
 
 function Open-Chrome([object[]]$Targets) {
@@ -212,7 +241,7 @@ function Open-Chrome([object[]]$Targets) {
     )
     $chrome = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $chrome) { throw 'Servers are ready, but Google Chrome was not found.' }
-    $urls = @($Targets | ForEach-Object { '"http://127.0.0.1:{0}/trading"' -f $_.Port })
+    $urls = @($Targets | ForEach-Object { '"{0}/trading"' -f (Get-BrowserBase $_) })
     # Chrome forwards these tabs to its existing window; it opens normally if closed.
     Start-Process -FilePath $chrome -ArgumentList (@('--new-tab') + $urls)
     Write-Note 'Opened the selected brokers as Chrome tabs (reusing an existing window when available).'
@@ -281,7 +310,9 @@ try {
     $snapshot = @(Get-CimInstance Win32_Process)
     $listeners = @(Get-Listeners)
     foreach ($instance in $selected) { Assert-Instance $instance $snapshot $listeners }
-    if ($Action -in @('Stop', 'Restart')) { foreach ($instance in $selected) { Stop-Instance $instance } }
+    if ($Action -in @('Stop', 'Restart')) {
+        foreach ($instance in $selected) { Stop-Instance $instance }
+    }
     if ($Action -in @('Start', 'Restart')) {
         foreach ($instance in $selected) { Start-Instance $instance }
         if (-not $NoBrowser) { Open-Chrome $selected }

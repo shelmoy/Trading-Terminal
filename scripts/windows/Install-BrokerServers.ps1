@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
-    [string]$PrimaryRoot = (Join-Path $env:USERPROFILE '.gemini\antigravity\scratch\openalgo'),
-    [string]$FyersRoot = 'C:\OpenAlgo-FYERS',
-    [string]$InstallRoot = (Join-Path $env:USERPROFILE 'TradingServers')
+    [string]$PrimaryRoot = 'C:\OpenAlgo\apps\Kotak',
+    [string]$FyersRoot = 'C:\OpenAlgo\apps\FYERS',
+    [string]$InstallRoot = 'C:\OpenAlgo\tools'
 )
 $ErrorActionPreference = 'Stop'
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
@@ -76,6 +76,7 @@ $linkPath = Join-Path $desktop 'Trading Servers.lnk'
 $engine = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $knownControllerRoots = @(
     $InstallRoot,
+    (Join-Path $env:USERPROFILE 'TradingServers'),
     (Join-Path $env:LOCALAPPDATA 'OpenAlgo\ServerControl'),
     (Join-Path $env:LOCALAPPDATA 'Packages\OpenAI.Codex_2p2nqsd0c76g0\LocalCache\Local\OpenAlgo\ServerControl')
 )
@@ -91,7 +92,7 @@ if (Test-Path -LiteralPath $linkPath) {
 }
 $link = $shell.CreateShortcut($linkPath)
 $link.TargetPath = $launcherPath
-$link.Arguments = '-PrimaryRoot "{0}" -FyersRoot "{1}" -StateRoot "{2}"' -f $PrimaryRoot, $FyersRoot, $InstallRoot
+$link.Arguments = '-PrimaryRoot "{0}" -FyersRoot "{1}" -StateRoot "{2}"' -f $PrimaryRoot, $FyersRoot, (Join-Path $InstallRoot 'state')
 $link.WorkingDirectory = $InstallRoot
 $link.IconLocation = $launcherPath + ',0'
 $link.Description = 'Start, stop or restart Kotak and FYERS; open both in Chrome.'
